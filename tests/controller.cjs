@@ -50,6 +50,30 @@ async function test() {
       tap(0);
       step(50);
       check(!__tour.tour.on && !document.body.classList.contains('menu-open'), 'Start walking');
+      function key(code, held) {
+        window.dispatchEvent(new KeyboardEvent(held ? 'keydown' : 'keyup', {code}));
+      }
+      const start = {...__p};
+      key('ArrowUp', true);
+      key('ArrowLeft', true);
+      step(15);
+      check(__p.pitch > start.pitch && __p.yaw > start.yaw, 'Look up and left');
+      key('ArrowUp', false);
+      key('ArrowLeft', false);
+      key('ArrowDown', true);
+      key('ArrowRight', true);
+      step(30);
+      check(__p.pitch < start.pitch && __p.yaw < start.yaw, 'Look down and right');
+      check(__p.x === start.x && __p.z === start.z, 'Looking does not walk');
+      key('ArrowDown', false);
+      key('ArrowRight', false);
+      key('KeyW', true);
+      key('ArrowUp', true);
+      step(90);
+      check(__p.x < start.x && __p.pitch === 1.3, 'Walk while looking up to limit');
+      key('KeyW', false);
+      key('ArrowUp', false);
+      Object.assign(__p, start);
       const {x, yaw} = __p;
       pad.axes = [.08, .06, .07, .07];
       step(20);
@@ -87,7 +111,7 @@ async function test() {
       step();
       check(!__tour.blocked(30.9, 27) && __tour.blocked(56, 30), 'Column remains after hiding furniture');
     });
-    console.log('Controller and Room 101 checks passed');
+    console.log('Keyboard, controller and Room 101 checks passed');
   } finally {
     await browser.close();
   }

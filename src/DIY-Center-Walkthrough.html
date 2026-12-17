@@ -238,7 +238,7 @@ body.menu-open #scene{visibility:hidden}
   <p id="padStatus">Connect an Xbox controller and press a button to activate it.</p>
   <table><thead><tr><th>Free Roam</th><th>Xbox</th><th>Desktop</th></tr></thead>
   <tbody><tr><td>Walk</td><td>Left stick</td><td>W A S D</td></tr>
-  <tr><td>Look</td><td>Right stick</td><td>Drag mouse</td></tr>
+  <tr><td>Look</td><td>Right stick</td><td>Arrow keys or mouse drag</td></tr>
   <tr><td>Run</td><td>Hold RT</td><td>Shift</td></tr>
   <tr><td>Door</td><td>A</td><td>E or click</td></tr>
   <tr><td>Overview</td><td>Y</td><td>M</td></tr>
@@ -255,7 +255,7 @@ body.menu-open #scene{visibility:hidden}
 <div id="tag" class="hud"><i></i><div><div id="room">Lobby 100</div><div id="roomsf">194 sq ft</div></div></div>
 <div id="mapbox" class="hud"><canvas id="map"></canvas><small>Tap the plan to jump there</small></div>
 <div id="hint"><b>Free Roam</b><span id="padHint">Left stick to walk · Right stick to look · RT to run · A for doors · Y for overview · X for home</span>
- <span class="mouse-only">Click and drag (or click to lock the mouse) to look. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, <kbd>Shift</kbd> to run, <kbd>M</kbd> for overview. Click any door to open or close it, connect a game controller, or press Guided tour.</span>
+ <span class="mouse-only">Use all four arrow keys or drag the mouse to look. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, <kbd>Shift</kbd> to run, <kbd>M</kbd> for overview. Press E or click to open and close doors.</span>
  <span class="touch-only">Use the left thumbstick to walk, drag the right side to look, and tap Door to open or close doors.</span></div>
 <div id="toast" class="hud" hidden></div>
 <div id="mCtrl" aria-label="Touch movement controls">
@@ -600,6 +600,25 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
 
   // ---------- ground + floor ----------
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), M.grass); ground.rotation.x = -Math.PI / 2; ground.position.set(50, -3.05, 30); root.add(ground);
+  // A distant tree line beyond the walkable grounds, visible through the glazing.
+  {
+    const leaves = [0x496338,0x304f38,0x778441,0x637739].map(c => mat(c));
+    const trunk = mat(0x50382a);
+    let state = 113;
+    const random = () => (state = state*16807%2147483647)/2147483647;
+    for (let i=0;i<66;i++) {
+      const angle = Math.PI*(.87+i*.73/66);
+      const r = 95 + random()*34, x = r*Math.cos(angle), z = r*Math.sin(angle);
+      const y = 5+random()*12;
+      box(x-.42,z-.42,x+.42,z+.42,-3.1,y,trunk);
+      for(let j=0;j<7;j++){
+        const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1,1),leaves[(i+(j===0?1:0))%4]);
+        crown.scale.set(4+random()*3,5+random()*4,4+random()*3);
+        crown.position.set(x+random()*9-4.5,y+random()*6,z+random()*9-4.5);
+        root.add(crown);
+      }
+    }
+  }
   // Large-format paving with staggered joints and fine aggregate.
   {
     const tile=document.createElement('canvas'); tile.width=tile.height=512;
@@ -764,9 +783,34 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   let tcur = -1.6; const tEnd = dl + 0.2;
   D.wins.map(w => [proj(w[0]), proj(w[1])].sort((a, b) => a - b)).sort((a, b) => a[0] - b[0]).forEach(([ta, tb]) => {
     seg(tcur, ta, 0, DECK, M.wall); seg(ta, tb, 0, 3, M.wall); seg(ta, tb, 7, DECK, M.wall);
-    const a = at(ta), b = at(tb), h = T / 2;
-    prism([[a[0] + nv[0] * (h - .04), a[1] + nv[1] * (h - .04)], [b[0] + nv[0] * (h - .04), b[1] + nv[1] * (h - .04)], [b[0] + nv[0] * (h + .04), b[1] + nv[1] * (h + .04)], [a[0] + nv[0] * (h + .04), a[1] + nv[1] * (h + .04)]], 3, 7, M.glass);
-    seg(ta, tb, 2.95, 3.05, M.frame); tcur = tb;
+    // Kitchen casements. Local X follows the diagonal, positive Z faces outside.
+    const [x,z] = at(ta), w = tb-ta, h = T/2;
+    const unit = new THREE.Group();
+    unit.position.set(x,0,z);
+    unit.rotation.y = Math.atan2(-dv[1],dv[0]);
+    root.add(unit);
+    const part = (l,r,b,t,front,back,m) => box(l,front,r,back,b,t,m,unit);
+    const bronze = mat(0xcb974c,{metalness:.58,roughness:.34});
+    const pane = mat(0x91bdd0,{transparent:true,opacity:.19,depthWrite:false,roughness:.06});
+    // Oak-lined reveals, projecting stool and apron.
+    for (const edge of [0,w]) {
+      part(edge-.045,edge+.045,3,7,-.02,h,M.wood);
+      part(edge-.135,edge+.135,3,7.22,-.10,0,M.wood);
+    }
+    part(-.14,w+.14,6.98,7.22,-.11,.02,M.wood);
+    part(0,w,6.96,7,0,h,M.wood);
+    part(-.23,w+.23,2.97,3.11,-.39,h,M.wood);
+    part(-.10,w+.10,2.78,2.97,-.08,.01,M.wood);
+    // Dark sash with a three-light transom and a clear lower pane.
+    for (const left of [0,w-.15]) part(left,left+.15,3,7,h-.15,h+.14,M.frame);
+    for (const y of [3,5.86,6.85]) part(.15,w-.15,y,y+.15,h-.15,h+.14,M.frame);
+    for (const u of [w/3,2*w/3]) part(u-.035,u+.035,6.01,6.85,h-.07,h+.07,M.frame);
+    part(.15,w-.15,3.15,5.86,h-.015,h+.015,pane);
+    part(.15,w-.15,6.01,6.85,h-.015,h+.015,pane);
+    part(.045,.135,4.1,4.45,h-.19,h-.15,bronze);
+    part(.06,.12,4.33,4.4,h-.31,h-.19,bronze);
+    part(.06,.12,4.02,4.4,h-.35,h-.29,bronze);
+    tcur = tb;
   });
   seg(tcur, tEnd, 0, DECK, M.wall);
   // smooth chamfer replacing the 15 stair-stepped raster blocks in Warming Kitchen 113's NW corner
@@ -3384,11 +3428,13 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
       else if (c === 'Digit2' || k === '2') { e.preventDefault(); setMenuIdx(1); closeStartMenu('roam'); }
       return;
     }
+    if (e.target === $('#goto')) return;
+    if (e.code.startsWith('Arrow')) e.preventDefault();
     if (e.metaKey && e.code !== 'KeyM') { for (const k in keys) keys[k] = false; return; }
     roamGlide = null;
     keys[e.code] = true; wake();
     $('#hint').classList.add('gone');
-    if (tour.on && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown'].includes(e.code)) endTour();
+    if (tour.on && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) endTour();
     if (e.code === 'KeyM') toggleMode();
     if (e.code === 'KeyE' && mode === 'walk' && !tour.on) tryToggleCenterDoor();
   });
@@ -3746,7 +3792,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   function title(n) { return n.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()).replace('Ada', 'ADA').replace('It / Av', 'IT / AV'); }
   const findFree = (x, z) => { for (let r = 0; r < 12; r += 0.5) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a / 16 * 6.283) * r, pz = z + Math.sin(a / 16 * 6.283) * r; if (!blocked(px, pz) && roomAt(px, pz)) return [px, pz]; } return [x, z]; };
   const bestYaw = (x, z) => { let best = 0, bd = -1; for (let a = 0; a < 24; a++) { const yaw = a / 24 * 6.283, dx = -Math.sin(yaw), dz = -Math.cos(yaw); let d = 0; while (d < 60) { const cx = Math.floor((x + dx * d - G.x0) * CP), cz = Math.floor((z + dz * d - G.y0) * CP); if (cx < 0 || cz < 0 || cx >= CW || cz >= CH || coll[cz * CW + cx]) break; d += 0.25; } if (d > bd) { bd = d; best = yaw; } } return best; };
-  const seeds = { '100': [105, 8], '101': [84, 34], '103': [84, 54], '106': [26.3, 55] };
+  const seeds = { '100': [105, 8], '101': [84, 34], '103': [84, 54], '106': [26.3, 55], '113': [-2.2,18.7] };
   sel.addEventListener('change', () => {
     if (sel.value === '') return;
     roamGlide = null;
@@ -3754,7 +3800,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     if (tour.on) endTour();
     if (sel.value[0] === 'v') { const v = views[+sel.value.slice(1)]; player.x = v[1]; player.z = v[2]; player.vx = player.vz = 0; camY = heightAt(v[1], v[2]) + EYE; player.yaw = v[3]; player.pitch = 0.02; if (mode !== 'walk') toggleMode(); sel.value = ''; sel.blur(); wake(); return; }
     const r = P.rooms[+sel.value]; const c = seeds[r.no] || r.c; const [x, z] = findFree(c[0], c[1]);
-    player.x = x; player.z = z; player.vx = player.vz = 0; camY = heightAt(x, z) + EYE; player.yaw = ['101','103'].includes(r.no) ? Math.PI / 2 : bestYaw(x, z); player.pitch = -0.08; if (mode !== 'walk') toggleMode(); sel.value = ''; sel.blur(); wake();
+    player.x = x; player.z = z; player.vx = player.vz = 0; camY = heightAt(x, z) + EYE; player.yaw = r.no === '113' ? .69 : ['101','103'].includes(r.no) ? Math.PI / 2 : bestYaw(x, z); player.pitch = -0.08; if (mode !== 'walk') toggleMode(); sel.value = ''; sel.blur(); wake();
   });
   // overview labels
   const labels = $('#labels');
@@ -3795,7 +3841,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
         '#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(
           'getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );', `
           getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );
-          if (UNROLLED_LOOP_INDEX == 0 && site.x < 115.25 && site.y < 9.1) {
+          if (UNROLLED_LOOP_INDEX == 0 && site.x < 115.25 && site.y > -.1 && site.y < 9.1) {
             vec2 q = site.xz - site.y * vec2(.8,-.55);
             float strip = abs(mod(q.x + .38*q.y, 12.)-6.);
             float gate = smoothstep(.08,.22,strip)*(1.-smoothstep(2.35,2.85,strip));
@@ -3808,7 +3854,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
           vec2 grid = mod(site.xz-vec2(2.,4.)+4.,8.)-4.;
           float pool = exp(-dot(grid,grid)*.115);
           vec3 bounce = vec3(1.,.52,.19);
-          float wash = .06 + pool*.39;
+          float wash = site.y < -.1 ? .04 : .06 + pool*.39;
           if (site.x > 72.1 && site.x < 96.63 && site.z > 45.25 && site.z < 65.13) {
             float edge = min(min(site.x-72.1,96.63-site.x),min(site.z-45.25,65.13-site.z));
             wash += 1.35*exp(-max(0.,edge-.6)*1.45)*smoothstep(2.82,3.17,site.y)*(1.-smoothstep(4.5,4.7,site.y));
@@ -4220,8 +4266,13 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
         if (tourTick(dt)) active = true;
       } else {
         let f = gp.f, s = gp.s;
-        if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1;
+        if (keys.KeyW) f += 1; if (keys.KeyS) f -= 1;
         if (keys.KeyD) s += 1; if (keys.KeyA) s -= 1;
+        if (keys.ArrowUp || keys.ArrowDown) {
+          const tilt = Number(!!keys.ArrowUp) - Number(!!keys.ArrowDown);
+          player.pitch = Math.max(-1.3, Math.min(1.3, player.pitch + tilt * 1.4 * dt));
+          active = true;
+        }
         if (keys.ArrowLeft) { player.yaw += 1.8 * dt; active = true; }
         if (keys.ArrowRight) { player.yaw -= 1.8 * dt; active = true; }
         f -= joy.dy; s += joy.dx;

@@ -24,7 +24,7 @@ Connect your Xbox controller by USB or Bluetooth and press a button while the pa
 | --- | --- | --- |
 | Choose mode | D-pad or left stick, then A | Arrows, then Enter |
 | Walk | Left stick or D-pad | WASD |
-| Look | Right stick | Drag or click to lock the mouse |
+| Look | Right stick | All four arrow keys, mouse drag or click to lock the mouse |
 | Run | Hold RT | Hold Shift |
 | Open or close door | Aim and press A | Click or press E |
 | Overview | Y | M |
