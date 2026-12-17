@@ -12,3 +12,6 @@ for asset in (src / "images").iterdir():
         data = base64.b64encode(asset.read_bytes()).decode()
         html = html.replace("images/" + asset.name, f"data:image/{asset.suffix[1:]};base64,{data}")
 (root / "index.html").write_text(html)
+publish = root / "dist"
+publish.mkdir(exist_ok=True)
+(publish / "index.html").write_text(html)

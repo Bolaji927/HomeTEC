@@ -1,12 +1,24 @@
-# Home TEC · Cedar HD
+# Home TEC · Cedar Realtime
 
 First-floor walkthrough of Habitat for Humanity of Metro Louisville's Home TEC DIY Center, based on sheets A101 and A130.
 
 [Open the walkthrough](index.html) in a WebGL-capable browser. The single HTML file includes Three.js r128 and all images. It can also be served over HTTPS. Append `?room=101` to the hosted URL to start behind the back row in Free Roam.
 
-## Cedar HD
+## Cedar Realtime
 
-Start behind the chairs in [Collaborative Room 101](index.html?room=101) or beside the central benches in [Workshop 103](index.html?room=103). The desktop WebGL 2 walkthrough starts with HD enabled. Select **HD on** in the toolbar to switch to standard resolution without directional shadows. Touch devices start with HD off. WebGL 1 uses the standard rendering path.
+Start behind the chairs in [Collaborative Room 101](index.html?room=101) or beside the central benches in [Workshop 103](index.html?room=103). Choose a graphics preset in the toolbar.
+
+- **Balanced** starts on desktop and includes directional shadows and task lighting.
+- **Performance** starts on touch devices and limits resolution, lights and shadows.
+- **Ultra** adds live floor reflections on WebGL 2. Try `?room=101&quality=ultra` on a dedicated GPU.
+
+Press H to hide or show the interface and Escape to restore it. Enable sound for footsteps and doors.
+
+## Hosting
+
+Select the `redesign/cedar-realtime` branch in Netlify. The included netlify.toml builds with Python and publishes dist/. For manual deployment, upload the dist folder after running `python3 build.py`. Rendering runs on the visitor's device.
+
+The concrete_floor_02, oak_veneer_01, plastered_wall_02 and plywood textures are adapted from [Poly Haven](https://polyhaven.com/textures) under CC0. The workshop pegboard uses an AI-generated illustration.
 
 The golden light is an artistic interpretation. It uses smooth daylight falloff near the entry and skylights with furniture shadows, simulated bounce and warm task lighting. The roof is excluded from the directional shadow pass. Do not use these views to predict daylight or select light levels for construction.
 
