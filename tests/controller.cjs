@@ -13,7 +13,7 @@ async function test() {
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     await page.route('http://localhost/index.html', route => route.fulfill({
       contentType: 'text/html',
-      body: html.replace('renderView(); drawMap();', 'camera.updateMatrixWorld();'),
+      body: html.replace('renderer.render(scene, camera); drawMap();', 'camera.updateMatrixWorld();'),
     }));
     await page.addInitScript(() => {
       const schedule = window.requestAnimationFrame.bind(window);
@@ -101,6 +101,15 @@ async function test() {
       check(__tour.tour.on, 'Start tour');
       tap(1);
       check(__tour.tour.paused, 'Pause tour');
+      __tour.snapToStop(4);
+      __tour.goStop(5);
+      const frozen = {...__p};
+      step(10);
+      check(__p.yaw === frozen.yaw && __p.x === frozen.x, 'Freeze camera during travel');
+      tap(1);
+      const previousYaw = __p.yaw;
+      step();
+      check(Math.abs(__p.yaw - previousYaw) <= 1.36/60 && __p.x !== frozen.x, 'Bound tour rotation');
       const picker = document.querySelector('#goto');
       picker.value = PLAN.rooms.findIndex(r => r.no === '101');
       picker.dispatchEvent(new Event('change'));

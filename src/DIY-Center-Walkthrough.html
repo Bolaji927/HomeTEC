@@ -251,7 +251,7 @@ body.menu-open #scene{visibility:hidden}
 <div id="doorCue" hidden>Click to open / close door</div>
 <div id="labels" hidden></div>
 <header id="head" class="hud"><h1>Home TEC</h1><p>DIY Center · First floor</p></header>
-<div id="acts"><select id="goto" aria-label="Go to a room"></select><button id="quality" title="Toggle edge smoothing and soft highlights">HD</button><button id="mode">Overview</button></div>
+<div id="acts"><select id="goto" aria-label="Go to a room"></select><button id="quality" title="Toggle high resolution and directional shadows">HD</button><button id="mode">Overview</button></div>
 <div id="tag" class="hud"><i></i><div><div id="room">Lobby 100</div><div id="roomsf">194 sq ft</div></div></div>
 <div id="mapbox" class="hud"><canvas id="map"></canvas><small>Tap the plan to jump there</small></div>
 <div id="hint"><b>Free Roam</b><span id="padHint">Left stick to walk · Right stick to look · RT to run · A for doors · Y for overview · X for home</span>
@@ -3850,10 +3850,8 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
             directLight.color *= .44;
           }`)).replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
           // Warm bounce from the floor, cabinet task lights and ceiling panels.
-          vec2 grid = mod(site.xz-vec2(2.,4.)+4.,8.)-4.;
-          float pool = exp(-dot(grid,grid)*.115);
           vec3 bounce = vec3(1.,.52,.19);
-          float wash = site.y < -.1 ? .04 : .06 + pool*.39;
+          float wash = site.y < -.1 ? .04 : .185;
           if (site.x > 72.1 && site.x < 96.63 && site.z > 45.25 && site.z < 65.13) {
             float edge = min(min(site.x-72.1,96.63-site.x),min(site.z-45.25,65.13-site.z));
             wash += 1.35*exp(-max(0.,edge-.6)*1.45)*smoothstep(2.82,3.17,site.y)*(1.-smoothstep(4.5,4.7,site.y));
@@ -3916,6 +3914,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     // r128 expects linear input for hex colours. Canvas textures already specify sRGB.
     for (const m of mats) {
       if (!m.isMeshStandardMaterial) continue;
+      m.dithering = true;
       lightFinish(m);
       m.color.convertSRGBToLinear();
       m.envMapIntensity = m.metalness > .25 ? 0.46 : .085;
@@ -4039,12 +4038,15 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   const toggleTourPause = () => { tour.paused = !tour.paused; $('#tcPause').textContent = tour.paused ? 'Resume' : 'Pause'; $('#tcPause').setAttribute('aria-pressed', tour.paused ? 'true' : 'false'); wake(); };
   const tourNext = () => {
     if (tour.phase === 'move') { snapToStop(tour.i, 0); return; }
+    if (tour.paused && tour.v + 1 < viewsOf(TOUR[tour.i]).length) return snapToStop(tour.i, tour.v + 1);
     if (nextView()) return;
     if (tour.i >= TOUR.length - 1) return endTour();
+    if (tour.paused) return snapToStop(tour.i + 1);
     goStop(tour.i + 1);
   };
   const tourBack = () => {
     if (tour.phase === 'move') { snapToStop(Math.max(0, tour.i - 1), viewsOf(TOUR[Math.max(0, tour.i - 1)]).length - 1); return; }
+    if (tour.paused && tour.v > 0) return snapToStop(tour.i, tour.v - 1);
     if (tour.v > 0) { tour.v--; tour.t = 0; showStop(); wake(); return; }
     const pi = Math.max(0, tour.i - 1);
     snapToStop(pi, pi === tour.i ? 0 : viewsOf(TOUR[pi]).length - 1);
@@ -4114,10 +4116,16 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   });
 
   const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+  // Limit angular velocity independently of the distance to the next view.
+  function tourAngle(delta, dt, ease, limit) {
+    const step = delta * (1 - Math.exp(-ease * dt));
+    return Math.max(-limit * dt, Math.min(limit * dt, step));
+  }
   const tourTick = dt => {
+    if (tour.paused) return false;
+    dt = Math.min(dt, .05);
     const s = TOUR[tour.i];
     if (tour.phase === 'move') {
-      if (tour.paused) return false;
       // auto-open any closed interior door on approach so the tour never clips through a door the user closed
       for (let i = 0; i < genDoors.length; i++) {
         const d = genDoors[i];
@@ -4130,8 +4138,8 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
       const rem = Math.max(0, tour.legTotal - tour.legDist);
       const easeIn = Math.min(1, 0.35 + tour.legDist / 3.5);
       const easeOut = Math.min(1, 0.3 + rem / 4.2);
-      const st = 7.2 * Math.min(easeIn, easeOut) * dt;
-      if (d > 0.05) { const h = Math.atan2(-dx, -dz); player.yaw += wrapA(h - player.yaw) * Math.min(1, dt * 4.5); }
+      const st = 5.5 * Math.min(easeIn, easeOut) * dt;
+      if (d > 0.05) { const h = Math.atan2(-dx, -dz); player.yaw += tourAngle(wrapA(h - player.yaw), dt, 4.5, 1.35); }
       player.pitch += (-0.04 - player.pitch) * Math.min(1, dt * 3);
       if (d <= st) {
         player.x = q[0]; player.z = q[1]; tour.legDist += d; tour.k++;
@@ -4145,7 +4153,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
       const vs = viewsOf(s), v = vs[tour.v], T_ = vs.length > 1 ? VIEW_T : STOP_T;
       const dy = wrapA(v.yaw - player.yaw), dp = (v.pitch || 0) - player.pitch;
       const movingCam = Math.abs(dy) > 0.002 || Math.abs(dp) > 0.002;
-      if (movingCam) { player.yaw += dy * Math.min(1, dt * 2.2); player.pitch += dp * Math.min(1, dt * 2.2); }
+      if (movingCam) { player.yaw += tourAngle(dy, dt, 2.2, 1.15); player.pitch += tourAngle(dp, dt, 2.2, .75); }
       if (!tour.paused) tour.t += dt;
       $('#tcProg').style.width = Math.min(100, tour.t / T_ * 100) + '%';
       if (!tour.paused && tour.t >= T_ && !nextView() && tour.i < TOUR.length - 1) goStop(tour.i + 1);
@@ -4162,71 +4170,24 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     });
   }
 
-  // Color-only finishing avoids depth quantization bands on flat surfaces.
-  // Keep a direct rendering path for WebGL1 and lower-power devices.
-  const target = new THREE.WebGLRenderTarget(1, 1);
-  target.texture.encoding = THREE.sRGBEncoding;
-  const finishScene = new THREE.Scene(), finishCamera = new THREE.OrthographicCamera(-1,1,1,-1,0,2);
-  const size = new THREE.Vector2();
-  const finish = new THREE.ShaderMaterial({
-    depthTest:false, depthWrite:false, toneMapped:false,
-    uniforms:{
-      colorMap:{value:target.texture}, resolution:{value:size}
-    },
-    vertexShader:`varying vec2 uv0;
-      void main(){ uv0=uv; gl_Position=vec4(position.xy,0.,1.); }`,
-    fragmentShader:`
-      varying vec2 uv0;
-      uniform sampler2D colorMap;
-      uniform vec2 resolution;
-      void main(){
-        vec2 pixel=1./resolution;
-        vec3 col=texture2D(colorMap,uv0).rgb;
-        vec3 glow=vec3(0.);
-        vec2 axis=vec2(1.,0.);
-        for(int j=0;j<16;j++){
-          float t=(float(j)+.5)/16.;
-          axis=mat2(-.73737,.67549,-.67549,-.73737)*axis;
-          vec3 sampleColor=texture2D(colorMap,uv0+axis*pixel*(1.+t*22.)).rgb;
-          glow+=max(vec3(0.),sampleColor-.79);
-        }
-        // Soften high contrast one-pixel edges on the offscreen pass.
-        vec3 avg = .25*(texture2D(colorMap,uv0+vec2(pixel.x,0.)).rgb+
-                        texture2D(colorMap,uv0-vec2(pixel.x,0.)).rgb+
-                        texture2D(colorMap,uv0+vec2(0.,pixel.y)).rgb+
-                        texture2D(colorMap,uv0-vec2(0.,pixel.y)).rgb);
-        col=mix(col,avg,.38*smoothstep(.06,.33,length(col-avg)));
-        col+=glow*vec3(.095,.068,.034);
-        vec2 d=uv0-.5;
-        col*=1.-.52*dot(d,d);
-        gl_FragColor=vec4(col,1.);
-      }`
-  });
-  finishScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),finish));
+  // Draw straight into the multisampled canvas. A single-sample color
+  // target loses hardware antialiasing and spreads bright edges while panning.
   const quality = $('#quality');
   quality.hidden = !renderer.capabilities.isWebGL2;
   let hd = !quality.hidden && !isTouch;
   function showQuality(){
+    // Hold resolution steady throughout the tour, including on slow frames.
+    renderer.setPixelRatio(hd ? Math.min(devicePixelRatio, 2) : 1);
+    renderer.shadowMap.enabled = hd;
+    updateShadows();
     quality.textContent = hd ? 'HD on' : 'HD off';
     quality.setAttribute('aria-pressed', String(hd));
     wake();
   }
   quality.onclick = () => { hd = !hd; showQuality(); quality.blur(); };
   showQuality();
-  function renderView(){
-    if (hd) {
-      renderer.getDrawingBufferSize(size);
-      target.setSize(size.x,size.y);
-      renderer.setRenderTarget(target);
-    }
-    renderer.render(scene, camera);
-    if (hd) {
-      renderer.setRenderTarget(null);
-      renderer.render(finishScene, finishCamera);
-    }
-  }
   // ---------- main render loop (idle-aware so stationary tabs use near-zero GPU) ----------
-  let last = performance.now(), lastRoom = '', ema = 0.016, pr = Math.min(devicePixelRatio, 2), lastAdapt = 0, lastCueCheck = 0, renderedFrames = 0;
+  let last = performance.now(), lastRoom = '', lastCueCheck = 0, renderedFrames = 0;
   const tmp = new THREE.Vector3();
   function frame(now) {
     requestAnimationFrame(frame);
@@ -4322,11 +4283,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
 
     if (!active && renderedFrames > 2) return;
     renderedFrames++;
-    // adaptive resolution: drop the render scale a notch if frames run slow, restore it when there is headroom
-    { ema = ema * 0.92 + dt * 0.08; if (now - lastAdapt > 1500) { const full = Math.min(devicePixelRatio, 2);
-        if (ema > 0.027 && pr > 1) { pr = Math.max(1, pr - 0.25); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); lastAdapt = now; }
-        else if (ema < 0.015 && pr < full) { pr = Math.min(full, pr + 0.25); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); lastAdapt = now; } } }
-    renderView(); drawMap();
+    renderer.render(scene, camera); drawMap();
     if (window.__stats) window.__stats.drawCalls = renderer.info.render.calls;
   }
   // A shared room link starts in Free Roam at the same viewpoint as the room picker.
