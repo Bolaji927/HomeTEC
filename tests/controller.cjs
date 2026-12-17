@@ -13,7 +13,7 @@ async function test() {
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     await page.route('http://localhost/index.html', route => route.fulfill({
       contentType: 'text/html',
-      body: html.replace('renderer.render(scene, camera);', 'camera.updateMatrixWorld();'),
+      body: html.replace('renderView(); drawMap();', 'camera.updateMatrixWorld();'),
     }));
     await page.addInitScript(() => {
       const schedule = window.requestAnimationFrame.bind(window);

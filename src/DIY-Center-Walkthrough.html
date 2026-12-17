@@ -124,6 +124,7 @@ body.touch-ui.touring #tag{display:none}
 /* Home screen and walkthrough visibility */
 #head,#acts,#tag,#mapbox,#cross{transition:opacity .35s ease}
 body.menu-open #head,body.menu-open #acts,body.menu-open #tag,body.menu-open #mapbox,body.menu-open #cross,body.menu-open #hint,body.menu-open #mCtrl,body.menu-open #doorCue,body.menu-open #toast{opacity:0!important;pointer-events:none!important}
+#acts #quality[aria-pressed=true]{background:#254538;color:white;border-color:#506f5a}
 body.menu-open #rotateOverlay{display:none}
 body.menu-open #scene{visibility:hidden}
 #hint{top:auto;bottom:6vh;transform:translateX(-50%);width:min(430px,90vw);max-width:none}
@@ -217,7 +218,7 @@ body.menu-open #scene{visibility:hidden}
   <button id="fullscreen" aria-label="Toggle fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
  </div>
  <main class="sm-panel">
-  <div class="kicker">DIY Center <i></i> 3D Walkthrough</div>
+  <div class="kicker">DIY Center <i></i> Cedar HD</div>
   <h1 id="smTitle">Home <span>TEC</span></h1>
   <p>Take a 16-stop guided tour or explore the center<br class="wide"> at your own pace.</p>
   <div class="choices">
@@ -250,7 +251,7 @@ body.menu-open #scene{visibility:hidden}
 <div id="doorCue" hidden>Click to open / close door</div>
 <div id="labels" hidden></div>
 <header id="head" class="hud"><h1>Home TEC</h1><p>DIY Center · First floor</p></header>
-<div id="acts"><select id="goto" aria-label="Go to a room"></select><button id="mode">Overview</button></div>
+<div id="acts"><select id="goto" aria-label="Go to a room"></select><button id="quality" title="Toggle depth shading and soft highlights">HD</button><button id="mode">Overview</button></div>
 <div id="tag" class="hud"><i></i><div><div id="room">Lobby 100</div><div id="roomsf">194 sq ft</div></div></div>
 <div id="mapbox" class="hud"><canvas id="map"></canvas><small>Tap the plan to jump there</small></div>
 <div id="hint"><b>Free Roam</b><span id="padHint">Left stick to walk · Right stick to look · RT to run · A for doors · Y for overview · X for home</span>
@@ -450,7 +451,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.68;
+  renderer.toneMappingExposure = 0.59;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -461,7 +462,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xb8d4e8);
   scene.fog = new THREE.Fog(0xb8d4e8, 170, 440);
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 1000);
+  const camera = new THREE.PerspectiveCamera(61, 1, 0.1, 1000);
 
   // procedural sky + warm-interior PMREM environment map for natural specular reflections on metal, glass, and finishes
   { const pmrem = new THREE.PMREMGenerator(renderer);
@@ -478,23 +479,24 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   }
 
   // sky/floor hemisphere bounce + subtle warm ambient fill
-  scene.add(new THREE.HemisphereLight(0xf3f7ff, 0x938777, 0.32));
-  scene.add(new THREE.AmbientLight(0xfff8ee, 0.14));
+  scene.add(new THREE.HemisphereLight(0xf3f7ff, 0xb27e51, 0.22));
+  scene.add(new THREE.AmbientLight(0xffdbaf, 0.075));
 
   // primary directional sunlight (oblique warm sun so natural daylight drops cleanly through all 3 skylights and storefront windows)
-  const sun = new THREE.DirectionalLight(0xffd69e, 1.35);
-  sun.position.set(158, 105, 64);
+  const sun = new THREE.DirectionalLight(0xff872e, 4.25);
+  sun.position.set(167, 140, -44);
   sun.target.position.set(55, 0, 33);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  const shadowSize = Math.min(renderer.capabilities.maxTextureSize, innerWidth > 950 ? 4096 : 2048);
+  sun.shadow.mapSize.set(shadowSize, shadowSize);
   sun.shadow.camera.left = -78; sun.shadow.camera.right = 78;
-  sun.shadow.camera.top = 50; sun.shadow.camera.bottom = -50;
-  sun.shadow.camera.near = 40; sun.shadow.camera.far = 250;
+  sun.shadow.camera.top = 66; sun.shadow.camera.bottom = -66;
+  sun.shadow.camera.near = 40; sun.shadow.camera.far = 295;
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.045;
   scene.add(sun); scene.add(sun.target);
 
   // subtle cool sky bounce fill from opposite azimuth (no shadows)
-  const fill = new THREE.DirectionalLight(0xd8e8ff, 0.12); fill.position.set(-60, 55, -55); scene.add(fill);
+  const fill = new THREE.DirectionalLight(0xffeed0, 0.09); fill.position.set(-60, 55, -55); scene.add(fill);
 
   // interior architectural lighting: 3 crisp daylight pools under the Sheet A130 skylights + balanced warm-neutral commercial room fill
   [
@@ -531,8 +533,8 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   const M = {
     wall: mat(0xefe5d6), base: mat(0x423a31, { roughness: 0.6 }), wood: mat(0xb48354, { roughness: 0.55 }),
     frame: mat(0x242825, { roughness: 0.4, metalness: 0.4 }), glass: mat(0x748e94, { transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, depthWrite: false }),
-    ceil: mat(0x3a3733, { side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, emissive: 0x0b0b0d, emissiveIntensity: 0.28 }), trim: mat(0x403e37, { roughness: 0.6 }), panel: mat(0xffffff, { emissive: 0xffdb9f, emissiveIntensity: 1.05 }),
-    table: mat(0xf2f0ea, { roughness: 0.5 }), leg: mat(0x3b3f44, { roughness: 0.4, metalness: 0.5 }), chair: mat(0x435e49, { roughness: 0.7 }),
+    ceil: mat(0x3a3733, { side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, emissive: 0x0b0b0d, emissiveIntensity: 0.28 }), trim: mat(0x403e37, { roughness: 0.6 }), panel: mat(0xffffff, { emissive: 0xffdb9f, emissiveIntensity: 3.5 }),
+    table: mat(0xf2f0ea, { roughness: 0.5 }), leg: mat(0x3b3f44, { roughness: 0.4, metalness: 0.5 }), chair: mat(0x374c3b, { roughness: 0.7 }),
     screen: mat(0x111214, { roughness: 0.25, metalness: 0.2 }), proj: mat(0xfbfbf8, { emissive: 0xffffff, emissiveIntensity: 0.15 }),
     grass: mat(0x7f9a5c), paving: mat(0xa7a39b), step: mat(0x9a968e), dark: mat(0x6c6a66), porcelain: mat(0xffffff, { roughness: 0.3 }),
     lift: mat(0x8d9399, { metalness: 0.5, roughness: 0.35 }), plinth: mat(0x56534e, { roughness: 0.95 }), lino: mat(0xcfccc4, { roughness: 0.4 }), skirt: mat(0x3f4347, { roughness: 0.6 }),
@@ -598,6 +600,24 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
 
   // ---------- ground + floor ----------
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), M.grass); ground.rotation.x = -Math.PI / 2; ground.position.set(50, -3.05, 30); root.add(ground);
+  // Large-format paving with staggered joints and fine aggregate.
+  {
+    const tile=document.createElement('canvas'); tile.width=tile.height=512;
+    const g=tile.getContext('2d');
+    g.fillStyle='#605a50'; g.fillRect(0,0,512,512);
+    for(let row=0;row<4;row++) for(let col=-1;col<2;col++){
+      g.fillStyle=['#a29a8b','#aaa294','#a89f91','#a79d90'][(row+col+4)%4];
+      g.fillRect(1+col*256+row%2*128,1+row*128,254,126);
+    }
+    for(let j=0;j<64000;j++){
+      g.fillStyle=j%2?'#30211626':'#fff4df33';
+      g.fillRect((j*173.13)%512,(j*j*17.89)%512,1,1);
+    }
+    const t=new THREE.CanvasTexture(tile);
+    t.encoding=THREE.sRGBEncoding; t.wrapS=t.wrapT=THREE.RepeatWrapping;
+    t.repeat.set(140/12,82/12); t.anisotropy=maxAniso;
+    M.paving=mat(0xffffff,{map:t,roughness:.72});
+  }
   const apron = new THREE.Mesh(new THREE.PlaneGeometry(140, 82), M.paving); apron.rotation.x = -Math.PI / 2; apron.position.set(51.5, -3.03, 33.5); root.add(apron);
 
   // Fast, high-resolution tileable floor textures: 256x256 sheet linoleum (6'-6" roll) + 256x256 quarter-turned 24 in. carpet tiles
@@ -930,7 +950,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   const ceil = new THREE.Mesh(new THREE.ShapeGeometry(ceilShape), M.ceil);
   { const deckM = mat(0x3a3c40, { side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, emissive: 0x0b0b0d, emissiveIntensity: 0.25 }),
           steel = mat(0x4b5056, { metalness: 0.5, roughness: 0.5 }), ductM = mat(0xb9bec3, { metalness: 0.6, roughness: 0.35 }),
-          stripM = mat(0xffffff, { emissive: 0xffdb9f, emissiveIntensity: 1.05 });
+          stripM = mat(0xffffff, { emissive: 0xffdb9f, emissiveIntensity: 3.5 });
     // Storage 107 roof deck at 12 ft with exact cutout for Center Skylight 2
     const sk2 = SKYLIGHTS[1];
     const deckShape = new THREE.Shape([[ST.x0, ST.z0], [ST.x1, ST.z0], [ST.x1, ST.z1], [ST.x0, ST.z1]].map(p => new THREE.Vector2(p[0], -p[1])));
@@ -1204,7 +1224,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   // ---------- Classroom 103 as a workshop: upgraded rolling tool chests, pegboards, butcher-block workbenches & saws ----------
   {
     const W = { x0: 72.125, x1: 96.625, z0: 45.25, z1: 65.125 };
-    const cabM = mat(0x243029, { roughness: 0.5, metalness: 0.15 }), cabDk = mat(0x354c39, { roughness: 0.55, metalness: 0.15 }),
+    const cabM = mat(0x243029, { roughness: 0.5, metalness: 0.15 }), cabDk = mat(0x2a4035, { roughness: 0.55, metalness: 0.15 }),
           kickM = mat(0x262a2f, { roughness: 0.5 }), seamM = mat(0x243038), knob = mat(0xcfd4d9, { metalness: 0.65, roughness: 0.28 }),
           toolM = mat(0x5f656b, { metalness: 0.42, roughness: 0.42 }), accentM = mat(0xd9692b, { roughness: 0.45 }),
           ironM = mat(0x9aa0a6, { metalness: 0.72, roughness: 0.3 }), bladeM = mat(0xd6d9dc, { metalness: 0.9, roughness: 0.18 }),
@@ -1213,12 +1233,14 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     const topM = (() => {
       const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
       const g = cv.getContext('2d');
+      const grain = timber(8, 0).image;
       const tones = ['#c8985f', '#be8b51', '#d1a46d', '#b7844b', '#cca066', '#c29057'];
       for (let y = 0; y < 256; y += 16) {
         g.fillStyle = tones[(y / 16) % tones.length]; g.fillRect(0, y, 256, 16);
         g.fillStyle = 'rgba(72,44,18,.18)'; g.fillRect(0, y, 256, 1);
         g.fillRect((y * 53) % 210 + 12, y, 2, 16);
       }
+      g.globalAlpha = .6; g.translate(256,0); g.rotate(Math.PI/2); g.drawImage(grain,0,0,256,256);
       const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.5, 1.5); t.anisotropy = maxAniso;
       return new THREE.MeshStandardMaterial({ map: t, roughness: 0.52 });
     })();
@@ -1276,8 +1298,17 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
         place(axis, wp, dir, a0 + 0.12, a1 - 0.12, 0.0, 0.07, 3.12, 3.16, kickM);
         // Repeating sets of hand tools over the benches, clear of the saw.
         for (let a = a0 + .6; a < a1 - .7; a += 3.3) {
+          if (a+1.6>a1) continue;
           if (wp === W.x0 && Math.abs(a - 54) < 2.8) continue;
           const item = (x, w, y, h, m) => place(axis, wp, dir, x, x + w, .06, .15, y, y + h, m);
+          if (Math.floor(a/3.3)%2) {
+            for(let j=0;j<2;j++){
+              const y=3.47+j*.52;
+              item(a,1.55,y,.2,accentM);
+              for(const x of [.12,.71,1.29]) item(a+x,.12,y+.035,.13,kickM);
+            }
+            continue;
+          }
           item(a, .09, 3.36, .86, oakLegM);
           item(a - .16, .44, 4.15, .18, kickM);
           item(a + .45, .07, 3.47, .94, toolM);
@@ -1343,7 +1374,17 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
       const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.95, 10), oakLegM); bar.rotation.x = Math.PI / 2; bar.position.set(x1 + 0.38, 2.95, vzc); root.add(bar);
       markRect(x0, z0, x1, z1);
     };
-    tagBegin('free'); bench(78.3, 49.6, 81.6, 55.8); bench(87.1, 49.6, 90.4, 55.8);
+    tagBegin('free');
+    // Offcuts, rolled plans and a carpenter's pencil on the central island.
+    for (let j=0;j<3;j++) {
+      box(79.1,52+j*.45,81.12-j*.2,52.41+j*.45,3.2,3.38, j===1?topM:M.wood);
+      const roll=new THREE.Mesh(new THREE.CylinderGeometry(.115,.115,2.2,32,1,true),
+        mat(0xfff3d7,{side:THREE.DoubleSide}));
+      roll.rotation.z=Math.PI/2; roll.position.set(80,3.32,50.1+.26*j); root.add(roll);
+    }
+    box(80.2,53.92,80.25,54.66,3.2,3.25,accentM);
+    box(80.2,53.84,80.25,53.92,3.2,3.25,kickM);
+    bench(78.3, 49.6, 81.6, 55.8); bench(87.1, 49.6, 90.4, 55.8);
 
     // cabinet table saw with cast-iron miter slots, handwheel cranks, extension wing, rip fence & safety paddle switch
     { const cx = 84.4, cz = 59.6;
@@ -1398,6 +1439,11 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
           box(x1 + .29, z + dz, x1 + .36, z + dz + .07, .02, 2.32, steelM);
           box(x1 - .91, z + dz, x1 - .84, z + dz + .07, .02, 1.4, steelM);
         }
+      }
+      if ((rows.indexOf(cx)+o/6+3)%3===0) {
+        box(cx-.8,zm+.43,cx+.1,zm+1.14,TH,TH+.07,M.base);
+        box(cx-.78,zm+.46,cx+.08,zm+1.12,TH+.07,TH+.1,M.porcelain);
+        box(cx-.76,zm+.44,cx+.1,zm+1.14,TH+.1,TH+.115,M.chair);
       }
       // Honey oak top + dark T-mold edge banding + recessed center power/cable grommet
       box(x0, z0, x1, z1, TH - 0.10, TH, M.table);
@@ -3175,7 +3221,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
       return new THREE.MeshStandardMaterial({ map: t, roughness: 0.96 });
     })();
     const tblM = mat(0xbb8958, { roughness: 0.48 }), tblEdge = mat(0x6b4a2e, { roughness: 0.55 }), legM = mat(0x282c31, { roughness: 0.4, metalness: 0.48 }),
-          chM = mat(0xd9a441, { roughness: 0.72 }), chM2 = mat(0x435e49, { roughness: 0.72 }),
+          chM = mat(0xd9a441, { roughness: 0.72 }), chM2 = mat(0x374c3b, { roughness: 0.72 }),
           sofaM = mat(0x995432, { roughness: 0.86 }), sofaDk = mat(0x784127, { roughness: 0.9 }), oakM = mat(0xb48354, { roughness: 0.55 }),
           potM = mat(0xbc5b3c, { roughness: 0.82 }), soilM = mat(0x3a2c22, { roughness: 0.95 }), barkM = mat(0x5e4430, { roughness: 0.9 }),
           leafM = mat(0x2f7543, { roughness: 0.78 }), leafLt = mat(0x418c54, { roughness: 0.78 }), trayM = mat(0x33383e, { roughness: 0.4 });
@@ -3700,7 +3746,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   function title(n) { return n.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()).replace('Ada', 'ADA').replace('It / Av', 'IT / AV'); }
   const findFree = (x, z) => { for (let r = 0; r < 12; r += 0.5) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a / 16 * 6.283) * r, pz = z + Math.sin(a / 16 * 6.283) * r; if (!blocked(px, pz) && roomAt(px, pz)) return [px, pz]; } return [x, z]; };
   const bestYaw = (x, z) => { let best = 0, bd = -1; for (let a = 0; a < 24; a++) { const yaw = a / 24 * 6.283, dx = -Math.sin(yaw), dz = -Math.cos(yaw); let d = 0; while (d < 60) { const cx = Math.floor((x + dx * d - G.x0) * CP), cz = Math.floor((z + dz * d - G.y0) * CP); if (cx < 0 || cz < 0 || cx >= CW || cz >= CH || coll[cz * CW + cx]) break; d += 0.25; } if (d > bd) { bd = d; best = yaw; } } return best; };
-  const seeds = { '100': [105, 8], '101': [84, 34], '106': [26.3, 55] };
+  const seeds = { '100': [105, 8], '101': [84, 34], '103': [84, 54], '106': [26.3, 55] };
   sel.addEventListener('change', () => {
     if (sel.value === '') return;
     roamGlide = null;
@@ -3708,7 +3754,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     if (tour.on) endTour();
     if (sel.value[0] === 'v') { const v = views[+sel.value.slice(1)]; player.x = v[1]; player.z = v[2]; player.vx = player.vz = 0; camY = heightAt(v[1], v[2]) + EYE; player.yaw = v[3]; player.pitch = 0.02; if (mode !== 'walk') toggleMode(); sel.value = ''; sel.blur(); wake(); return; }
     const r = P.rooms[+sel.value]; const c = seeds[r.no] || r.c; const [x, z] = findFree(c[0], c[1]);
-    player.x = x; player.z = z; player.vx = player.vz = 0; camY = heightAt(x, z) + EYE; player.yaw = r.no === '101' ? Math.PI / 2 : bestYaw(x, z); player.pitch = -0.08; if (mode !== 'walk') toggleMode(); sel.value = ''; sel.blur(); wake();
+    player.x = x; player.z = z; player.vx = player.vz = 0; camY = heightAt(x, z) + EYE; player.yaw = ['101','103'].includes(r.no) ? Math.PI / 2 : bestYaw(x, z); player.pitch = -0.08; if (mode !== 'walk') toggleMode(); sel.value = ''; sel.blur(); wake();
   });
   // overview labels
   const labels = $('#labels');
@@ -3735,6 +3781,44 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); drawBase(); mapKey = ''; updateOrientation(); wake(); }
   addEventListener('resize', resize); resize();
 
+  // Project a broken pattern of late-day light in world coordinates. The
+  // directional shadow map supplies the actual occlusion by furniture and walls.
+  function lightFinish(material) {
+    const base = material.onBeforeCompile;
+    const facade = material === M.wall;
+    material.customProgramCacheKey = () => facade ? 'cedar-wall' : 'cedar-light';
+    material.onBeforeCompile = function(shader, renderer) {
+      base.call(this, shader, renderer);
+      shader.vertexShader = 'varying vec3 site;\n' + shader.vertexShader.replace(
+        '#include <worldpos_vertex>', '#include <worldpos_vertex>\nsite=(modelMatrix*vec4(transformed,1.)).xyz;');
+      shader.fragmentShader = 'varying vec3 site;\n' + shader.fragmentShader.replace(
+        '#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(
+          'getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );', `
+          getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );
+          if (UNROLLED_LOOP_INDEX == 0 && site.x < 115.25 && site.y < 9.1) {
+            vec2 q = site.xz - site.y * vec2(.8,-.55);
+            float strip = abs(mod(q.x + .38*q.y, 12.)-6.);
+            float gate = smoothstep(.08,.22,strip)*(1.-smoothstep(2.35,2.85,strip));
+            float crossbar = mix(.44,1.,smoothstep(.06,.32,abs(mod(q.y,11.)-5.5)));
+            directLight.color *= .035 + gate*crossbar*.965;
+          } else if (UNROLLED_LOOP_INDEX == 0) {
+            directLight.color *= .44;
+          }`)).replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
+          // Warm bounce from the floor, cabinet task lights and ceiling panels.
+          vec2 grid = mod(site.xz-vec2(2.,4.)+4.,8.)-4.;
+          float pool = exp(-dot(grid,grid)*.115);
+          vec3 bounce = vec3(1.,.52,.19);
+          float wash = .06 + pool*.39;
+          if (site.x > 72.1 && site.x < 96.63 && site.z > 45.25 && site.z < 65.13) {
+            float edge = min(min(site.x-72.1,96.63-site.x),min(site.z-45.25,65.13-site.z));
+            wash += 1.35*exp(-max(0.,edge-.6)*1.45)*smoothstep(2.82,3.17,site.y)*(1.-smoothstep(4.5,4.7,site.y));
+          }
+          if (site.x > 82.8 && site.x < 85.2 && site.z > 4. && site.z < 17.)
+            wash += 1.6*smoothstep(2.93,3.1,site.y)*(1.-smoothstep(4.4,4.7,site.y));
+          outgoingLight += diffuseColor.rgb * bounce * wash;
+          gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
+    };
+  }
   // ---------- performance: merge static opaque meshes into chunked meshes per material ----------
   { const protect = new Set([liftG, skirt, gate]); swingDoors.forEach(d => protect.add(d.pivot)); restDoors.forEach(d => protect.add(d.pivot)); genDoors.forEach(d => protect.add(d.pivot));
     scene.updateMatrixWorld(true);
@@ -3779,7 +3863,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
       if (!m || m.transparent || o.renderOrder > 0 || m === M.panel) { o.castShadow = false; o.receiveShadow = false; return; }
       if (o === ground || o === apron || m.map === linoTex || m.map === carpetTex) { o.castShadow = false; o.receiveShadow = true; return; }
-      if (o === ceil || m === M.ceil || o.parent === ceilGroup) { o.castShadow = true; o.receiveShadow = false; return; }
+      if (o === ceil || m === M.ceil || o.parent === ceilGroup) { o.castShadow = false; o.receiveShadow = false; return; }
       o.castShadow = true; o.receiveShadow = true;
     });
     updateShadows();
@@ -3787,8 +3871,9 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     // r128 expects linear input for hex colours. Canvas textures already specify sRGB.
     for (const m of mats) {
       if (!m.isMeshStandardMaterial) continue;
+      lightFinish(m);
       m.color.convertSRGBToLinear();
-      m.envMapIntensity = m.metalness > .25 ? .55 : .18;
+      m.envMapIntensity = m.metalness > .25 ? 0.46 : .085;
     }
     window.__stats0 = 1; window.__stats = { meshesBefore: before, merged: kill.length, newMeshes: after, meshesAfter: before - kill.length + after, materials: mats.size };
   }
@@ -4032,6 +4117,84 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     });
   }
 
+  // Depth-based contact shading. All distances in the view reconstruction are feet.
+  // Keep a direct rendering path for WebGL1 and lower-power devices.
+  const target = new THREE.WebGLRenderTarget(1, 1);
+  target.texture.encoding = THREE.sRGBEncoding;
+  target.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
+  const finishScene = new THREE.Scene(), finishCamera = new THREE.OrthographicCamera(-1,1,1,-1,0,2);
+  const size = new THREE.Vector2();
+  const finish = new THREE.ShaderMaterial({
+    depthTest:false, depthWrite:false, toneMapped:false,
+    uniforms:{
+      colorMap:{value:target.texture}, depthMap:{value:target.depthTexture},
+      resolution:{value:size}, inverseProjection:{value:camera.projectionMatrixInverse}
+    },
+    vertexShader:`varying vec2 uv0;
+      void main(){ uv0=uv; gl_Position=vec4(position.xy,0.,1.); }`,
+    fragmentShader:`
+      varying vec2 uv0;
+      uniform sampler2D colorMap,depthMap;
+      uniform vec2 resolution;
+      uniform mat4 inverseProjection;
+      vec3 pointAt(vec2 uv) {
+        vec4 p = inverseProjection * vec4(uv*2.-1.,texture2D(depthMap,uv).r*2.-1.,1.);
+        return p.xyz/p.w;
+      }
+      void main(){
+        vec3 center=pointAt(uv0);
+        vec3 normal=normalize(cross(dFdx(center), dFdy(center)));
+        vec2 pixel=1./resolution;
+        vec3 col=texture2D(colorMap,uv0).rgb;
+        float occ=0.;
+        vec3 glow=vec3(0.);
+        vec2 axis=vec2(1.,0.);
+        float radius=clamp(resolution.y*.85/max(1.,-center.z),4.,90.);
+        for(int j=0;j<16;j++){
+          float t=(float(j)+.5)/16.;
+          axis=mat2(-.73737,.67549,-.67549,-.73737)*axis;
+          vec3 delta=pointAt(uv0+floor(axis*(1.5+radius*t*t)+.5)*pixel)-center;
+          float dist=length(delta);
+          occ+=max(0.,dot(normal,delta)/max(.001,dist)-.115)*(1.-smoothstep(.1,1.55,dist));
+          vec3 sampleColor=texture2D(colorMap,uv0+axis*pixel*(1.+t*22.)).rgb;
+          glow+=max(vec3(0.),sampleColor-.79);
+        }
+        // Soften high contrast one-pixel edges on the offscreen pass.
+        vec3 avg = .25*(texture2D(colorMap,uv0+vec2(pixel.x,0.)).rgb+
+                        texture2D(colorMap,uv0-vec2(pixel.x,0.)).rgb+
+                        texture2D(colorMap,uv0+vec2(0.,pixel.y)).rgb+
+                        texture2D(colorMap,uv0-vec2(0.,pixel.y)).rgb);
+        col=mix(col,avg,.38*smoothstep(.06,.33,length(col-avg)));
+        col*=1.-min(.52,occ*.087);
+        col+=glow*vec3(.095,.068,.034);
+        vec2 d=uv0-.5;
+        col*=1.-.52*dot(d,d);
+        gl_FragColor=vec4(col,1.);
+      }`
+  });
+  finishScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),finish));
+  const quality = $('#quality');
+  quality.hidden = !renderer.capabilities.isWebGL2;
+  let hd = !quality.hidden && !isTouch;
+  function showQuality(){
+    quality.textContent = hd ? 'HD on' : 'HD off';
+    quality.setAttribute('aria-pressed', String(hd));
+    wake();
+  }
+  quality.onclick = () => { hd = !hd; showQuality(); quality.blur(); };
+  showQuality();
+  function renderView(){
+    if (hd) {
+      renderer.getDrawingBufferSize(size);
+      target.setSize(size.x,size.y);
+      renderer.setRenderTarget(target);
+    }
+    renderer.render(scene, camera);
+    if (hd) {
+      renderer.setRenderTarget(null);
+      renderer.render(finishScene, finishCamera);
+    }
+  }
   // ---------- main render loop (idle-aware so stationary tabs use near-zero GPU) ----------
   let last = performance.now(), lastRoom = '', ema = 0.016, pr = Math.min(devicePixelRatio, 2), lastAdapt = 0, lastCueCheck = 0, renderedFrames = 0;
   const tmp = new THREE.Vector3();
@@ -4128,7 +4291,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     { ema = ema * 0.92 + dt * 0.08; if (now - lastAdapt > 1500) { const full = Math.min(devicePixelRatio, 2);
         if (ema > 0.027 && pr > 1) { pr = Math.max(1, pr - 0.25); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); lastAdapt = now; }
         else if (ema < 0.015 && pr < full) { pr = Math.min(full, pr + 0.25); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); lastAdapt = now; } } }
-    renderer.render(scene, camera); drawMap();
+    renderView(); drawMap();
     if (window.__stats) window.__stats.drawCalls = renderer.info.render.calls;
   }
   // A shared room link starts in Free Roam at the same viewpoint as the room picker.
