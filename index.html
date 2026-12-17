@@ -251,7 +251,7 @@ body.menu-open #scene{visibility:hidden}
 <div id="doorCue" hidden>Click to open / close door</div>
 <div id="labels" hidden></div>
 <header id="head" class="hud"><h1>Home TEC</h1><p>DIY Center · First floor</p></header>
-<div id="acts"><select id="goto" aria-label="Go to a room"></select><button id="quality" title="Toggle depth shading and soft highlights">HD</button><button id="mode">Overview</button></div>
+<div id="acts"><select id="goto" aria-label="Go to a room"></select><button id="quality" title="Toggle edge smoothing and soft highlights">HD</button><button id="mode">Overview</button></div>
 <div id="tag" class="hud"><i></i><div><div id="room">Lobby 100</div><div id="roomsf">194 sq ft</div></div></div>
 <div id="mapbox" class="hud"><canvas id="map"></canvas><small>Tap the plan to jump there</small></div>
 <div id="hint"><b>Free Roam</b><span id="padHint">Left stick to walk · Right stick to look · RT to run · A for doors · Y for overview · X for home</span>
@@ -3832,8 +3832,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); drawBase(); mapKey = ''; updateOrientation(); wake(); }
   addEventListener('resize', resize); resize();
 
-  // Project a broken pattern of late-day light in world coordinates. The
-  // directional shadow map supplies the actual occlusion by furniture and walls.
+  // Use smooth daylight near the original skylights and storefront.
   function lightFinish(material) {
     const base = material.onBeforeCompile;
     const facade = material === M.wall;
@@ -3847,11 +3846,11 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
           'getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );', `
           getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );
           if (UNROLLED_LOOP_INDEX == 0 && site.x < 115.25 && site.y > -.1 && site.y < 9.1) {
-            vec2 q = site.xz - site.y * vec2(.8,-.55);
-            float strip = abs(mod(q.x + .38*q.y, 12.)-6.);
-            float gate = smoothstep(.08,.22,strip)*(1.-smoothstep(2.35,2.85,strip));
-            float crossbar = mix(.44,1.,smoothstep(.06,.32,abs(mod(q.y,11.)-5.5)));
-            directLight.color *= .035 + gate*crossbar*.965;
+            float dx = min(abs(site.x-26.88), min(abs(site.x-58.98), abs(site.x-90.90)));
+            vec2 offset = vec2(dx,site.z-15.82);
+            float sky = exp(-dot(offset,offset)/60.);
+            float entry = smoothstep(97.,115.,site.x)*(1.-smoothstep(40.,49.,site.z));
+            directLight.color *= .105 + .29*max(sky,entry);
           } else if (UNROLLED_LOOP_INDEX == 0) {
             directLight.color *= .44;
           }`)).replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
@@ -4168,45 +4167,31 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     });
   }
 
-  // Depth-based contact shading. All distances in the view reconstruction are feet.
+  // Color-only finishing avoids depth quantization bands on flat surfaces.
   // Keep a direct rendering path for WebGL1 and lower-power devices.
   const target = new THREE.WebGLRenderTarget(1, 1);
   target.texture.encoding = THREE.sRGBEncoding;
-  target.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
   const finishScene = new THREE.Scene(), finishCamera = new THREE.OrthographicCamera(-1,1,1,-1,0,2);
   const size = new THREE.Vector2();
   const finish = new THREE.ShaderMaterial({
     depthTest:false, depthWrite:false, toneMapped:false,
     uniforms:{
-      colorMap:{value:target.texture}, depthMap:{value:target.depthTexture},
-      resolution:{value:size}, inverseProjection:{value:camera.projectionMatrixInverse}
+      colorMap:{value:target.texture}, resolution:{value:size}
     },
     vertexShader:`varying vec2 uv0;
       void main(){ uv0=uv; gl_Position=vec4(position.xy,0.,1.); }`,
     fragmentShader:`
       varying vec2 uv0;
-      uniform sampler2D colorMap,depthMap;
+      uniform sampler2D colorMap;
       uniform vec2 resolution;
-      uniform mat4 inverseProjection;
-      vec3 pointAt(vec2 uv) {
-        vec4 p = inverseProjection * vec4(uv*2.-1.,texture2D(depthMap,uv).r*2.-1.,1.);
-        return p.xyz/p.w;
-      }
       void main(){
-        vec3 center=pointAt(uv0);
-        vec3 normal=normalize(cross(dFdx(center), dFdy(center)));
         vec2 pixel=1./resolution;
         vec3 col=texture2D(colorMap,uv0).rgb;
-        float occ=0.;
         vec3 glow=vec3(0.);
         vec2 axis=vec2(1.,0.);
-        float radius=clamp(resolution.y*.85/max(1.,-center.z),4.,90.);
         for(int j=0;j<16;j++){
           float t=(float(j)+.5)/16.;
           axis=mat2(-.73737,.67549,-.67549,-.73737)*axis;
-          vec3 delta=pointAt(uv0+floor(axis*(1.5+radius*t*t)+.5)*pixel)-center;
-          float dist=length(delta);
-          occ+=max(0.,dot(normal,delta)/max(.001,dist)-.115)*(1.-smoothstep(.1,1.55,dist));
           vec3 sampleColor=texture2D(colorMap,uv0+axis*pixel*(1.+t*22.)).rgb;
           glow+=max(vec3(0.),sampleColor-.79);
         }
@@ -4216,7 +4201,6 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
                         texture2D(colorMap,uv0+vec2(0.,pixel.y)).rgb+
                         texture2D(colorMap,uv0-vec2(0.,pixel.y)).rgb);
         col=mix(col,avg,.38*smoothstep(.06,.33,length(col-avg)));
-        col*=1.-min(.52,occ*.087);
         col+=glow*vec3(.095,.068,.034);
         vec2 d=uv0-.5;
         col*=1.-.52*dot(d,d);

@@ -6,9 +6,9 @@ First-floor walkthrough of Habitat for Humanity of Metro Louisville's Home TEC D
 
 ## Cedar HD
 
-Start behind the chairs in [Collaborative Room 101](index.html?room=101) or beside the central benches in [Workshop 103](index.html?room=103). The desktop WebGL 2 walkthrough starts with HD enabled. Select **HD on** in the toolbar to disable the extra depth shading and highlight pass. Touch devices start with this pass disabled. WebGL 1 uses the standard rendering path.
+Start behind the chairs in [Collaborative Room 101](index.html?room=101) or beside the central benches in [Workshop 103](index.html?room=103). The desktop WebGL 2 walkthrough starts with HD enabled. Select **HD on** in the toolbar to disable the extra edge smoothing and highlight pass. Touch devices start with this pass disabled. WebGL 1 uses the standard rendering path.
 
-The golden light is an artistic interpretation. It uses a projected pattern with furniture shadows, simulated bounce and warm task lighting. The roof is excluded from the directional shadow pass. Do not use these views to predict daylight or select light levels for construction.
+The golden light is an artistic interpretation. It uses smooth daylight falloff near the entry and skylights with furniture shadows, simulated bounce and warm task lighting. The roof is excluded from the directional shadow pass. Do not use these views to predict daylight or select light levels for construction.
 
 ## Design
 
