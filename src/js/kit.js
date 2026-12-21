@@ -225,9 +225,32 @@ HT.fuseMeshes = (THREE, list, inv, m) => {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
   return new THREE.Mesh(g, m);
 };
+// Two surfaces in exactly the same plane flicker against each other. Find every pair of flat, same-facing, overlapping faces and slide the smaller
+// part about a third of a millimetre along that axis. `world` meshes must have current matrices; `space` is the frame the planes are measured in
+HT.separate = (THREE, list, space = null) => {
+  const STEP = 0.0013, M = new THREE.Matrix4(), bins = new Map(), n = list.length, area = new Float32Array(n), lv = new Int8Array(n * 3), links = [new Map(), new Map(), new Map()], cache = new Map(), Q = 1 / 0.0008;
+  list.forEach((o, i) => {
+    space ? M.multiplyMatrices(space, o.matrixWorld) : M.copy(o.matrixWorld); const e = M.elements;
+    // which local axis lands on each axis of the frame (parts turned by odd angles are skipped)
+    const ax = [0, 1, 2].map(a => { for (let l = 0; l < 3; l++) { const v = e[l * 4 + a], L = Math.hypot(e[l * 4], e[l * 4 + 1], e[l * 4 + 2]); if (Math.abs(v) > 0.99995 * L) return [l, v]; } return null; }); if (!ax[0] && !ax[1] && !ax[2]) return;
+    // flat faces of the part in its own frame: [axis, sign, position, u0, v0, u1, v1]
+    let F = cache.get(o.geometry); if (!F) { const g = o.geometry, p = g.attributes.position.array, nn = g.attributes.normal.array, m = new Map(), c = p.length / 3; for (let k = 0; k < c; k++) { const j = k * 3; for (let a = 0; a < 3; a++) { const w = nn[j + a]; if (w < 0.9995 && w > -0.9995) continue; const key = a * 2 + (w > 0 ? 1 : 0) + ':' + Math.round(p[j + a] * 2000), u = p[j + (a + 1) % 3], v = p[j + (a + 2) % 3], f = m.get(key); if (!f) m.set(key, [a, w > 0 ? 1 : -1, p[j + a], u, v, u, v]); else { if (u < f[3]) f[3] = u; if (v < f[4]) f[4] = v; if (u > f[5]) f[5] = u; if (v > f[6]) f[6] = v; } break; } }
+      F = [...m.values()].filter(f => f[5] - f[3] > 0.008 && f[6] - f[4] > 0.008); if (F.length > 60) F = []; cache.set(o.geometry, F); }
+    F.forEach(([l, s, d, u0, v0, u1, v1]) => { const a = ax.findIndex(q => q && q[0] === l); if (a < 0) return; const pt = (u, v) => { const L = [0, 0, 0]; L[l] = d; L[(l + 1) % 3] = u; L[(l + 2) % 3] = v; return [0, 1, 2].map(r => e[r] * L[0] + e[4 + r] * L[1] + e[8 + r] * L[2] + e[12 + r]); }, A = pt(u0, v0), B = pt(u1, v1), b = (a + 1) % 3, c = (a + 2) % 3;
+      const f = { i, a, s: s * Math.sign(ax[a][1]), d: A[a], b0: Math.min(A[b], B[b]), b1: Math.max(A[b], B[b]), c0: Math.min(A[c], B[c]), c1: Math.max(A[c], B[c]) }; f.ar = (f.b1 - f.b0) * (f.c1 - f.c0); area[i] = Math.max(area[i], f.ar); const k = a * 2 + (f.s > 0 ? 1 : 0) + ':' + Math.round(f.d * Q); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(f); });
+  });
+  const link = (f, g) => { const m = links[f.a], w = Math.min(f.ar, g.ar) * f.s; [[f.i, g.i], [g.i, f.i]].forEach(([p, q]) => { if (!m.has(p)) m.set(p, { to: new Set(), w: 0 }); const r = m.get(p); r.to.add(q); r.w += w; }); };
+  bins.forEach((l, k) => { const c = k.indexOf(':'), next = bins.get(k.slice(0, c + 1) + (+k.slice(c + 1) + 1)) || [], all = l.concat(next).sort((p, q) => p.b0 - q.b0);
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length && all[j].b0 < all[i].b1 - 0.004; j++) { const f = all[i], g = all[j]; if (f.i !== g.i && Math.min(f.c1, g.c1) - Math.max(f.c0, g.c0) > 0.004 && Math.min(f.b1, g.b1) - g.b0 > 0.004) link(f, g); } });
+  let moved = 0; const P = new THREE.Matrix4(), v = new THREE.Vector3();
+  links.forEach((m, a) => [...m.keys()].sort((p, q) => area[q] - area[p]).forEach(i => { const r = m.get(i), used = new Set(); r.to.forEach(j => { if (lv[j * 3 + a]) used.add(lv[j * 3 + a] > 0 ? lv[j * 3 + a] - 1 : 0); }); let k = 0; while (used.has(k)) k++; lv[i * 3 + a] = k + 1; if (!k) return;
+    const o = list[i]; v.set(0, 0, 0).setComponent(a, (r.w >= 0 ? 1 : -1) * STEP * Math.min(k, 4)); P.copy(o.parent.matrixWorld); if (space) P.premultiply(space); const e = P.invert().elements; o.position.x += e[0] * v.x + e[4] * v.y + e[8] * v.z; o.position.y += e[1] * v.x + e[5] * v.y + e[9] * v.z; o.position.z += e[2] * v.x + e[6] * v.y + e[10] * v.z; o.updateMatrix(); o.updateMatrixWorld(true); moved++; }));
+  return moved;
+};
 // Merge everything inside one moving group (a door leaf, the lift car) so it draws in a handful of calls
 HT.fuseGroup = (THREE, group) => {
   group.updateMatrixWorld(true); const inv = group.matrixWorld.clone().invert(), by = new Map();
+  { const l = []; group.traverse(o => { if (o.isMesh && o.visible && !o.material.transparent) l.push(o); }); HT.separate(THREE, l, inv); }
   group.traverse(o => { if (o.isMesh && o.visible) { if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(o); } });
   const keep = group.children.filter(c => c.isMesh && !c.visible), out = []; by.forEach((l, m) => out.push(HT.fuseMeshes(THREE, l, inv, m)));
   group.children.slice().forEach(c => { if (!keep.includes(c)) group.remove(c); }); out.forEach(o => group.add(o)); return group;

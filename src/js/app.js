@@ -425,19 +425,20 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   // ---------- game controller (Gamepad API) ----------
   let gpConnected = false, gpPollId = null, gpPrev = [], gpMenuAxis = 0;
   const gpDead = (v, d = 0.15) => Math.abs(v) < d ? 0 : Math.sign(v) * Math.pow((Math.abs(v) - d) / (1 - d), 1.35);
-  const activePad = () => {
-    if (!navigator.getGamepads) return null;
-    const pads = navigator.getGamepads();
-    for (let i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) return pads[i];
-    return null;
-  };
+  const steamBtn = $('#steamBtn'), steamNote = $('#steamNote'), linked = 'Steam Controller connected: left stick walks, right stick or trackpad looks, A opens doors';
+  const steam = HT.createSteam({ onInput: () => wake(400), onChange: on => { if (on) gpConnected = true; else gpConnected = !!activePad(); steamBtn.classList.toggle('on', on); steamBtn.querySelector('.st-label').textContent = on ? 'Steam Controller connected' : 'Connect Steam Controller'; if (on) steamNote.hidden = true; flashToast(on ? linked : 'Steam Controller disconnected', on ? 5000 : 2200); } });
+  const activePad = () => steam.read();
+  steamBtn.hidden = !steam.canConnect || document.body.classList.contains('touch-ui');
+  steamBtn.addEventListener('click', async () => { steamBtn.blur(); if (steam.live) return; const r = await steam.connect(); if (r === 'ok') { steamNote.textContent = 'Linked. If nothing happens, press any button on the controller to wake it.'; steamNote.hidden = steam.live; return; }
+    steamNote.textContent = r === 'busy' ? 'Another program is holding the controller. Close Steam and try again.' : r === 'cancelled' ? 'No controller was chosen. On Linux you can also hold its Menu button (≡) for one second, then press any button.' : 'This browser would not open the device list. On Linux, hold the controller\u2019s Menu button (≡) for one second, then press any button.'; steamNote.hidden = false; });
   const pollGamepadWake = () => {
-    const gp = activePad(); if (!gp) return;
-    if (gp.axes.some(a => Math.abs(a) > 0.16) || gp.buttons.some(b => b && b.pressed)) wake(400);
+    const gp = navigator.getGamepads && [...navigator.getGamepads()].find(g => g && (g.axes.slice(0, 4).some(a => Math.abs(a) > 0.16) || g.buttons.some(b => b.pressed) || (steam.isSteam(g) && g.mapping !== 'standard' && (g.axes[6] || g.axes[7]))));
+    if (gp) wake(400);
   };
-  addEventListener('gamepadconnected', () => { gpConnected = true; flashToast('Game controller connected'); if (!gpPollId) gpPollId = setInterval(pollGamepadWake, 120); wake(); });
-  addEventListener('gamepaddisconnected', () => { gpConnected = !!activePad(); if (!gpConnected && gpPollId) { clearInterval(gpPollId); gpPollId = null; } flashToast('Game controller disconnected'); });
-  if (activePad()) { gpConnected = true; gpPollId = setInterval(pollGamepadWake, 120); }
+  const padOn = () => { gpConnected = true; if (!gpPollId) gpPollId = setInterval(pollGamepadWake, 120); };
+  addEventListener('gamepadconnected', e => { if (/motion sensors/i.test(e.gamepad.id)) return; padOn(); if (steam.isSteam(e.gamepad) && !steam.live) { steamBtn.hidden = false; steamBtn.classList.add('on'); steamBtn.querySelector('.st-label').textContent = 'Steam Controller connected'; steamNote.hidden = true; } flashToast(steam.isSteam(e.gamepad) ? linked : 'Game controller connected', 5000); wake(); });
+  addEventListener('gamepaddisconnected', () => { if (!steam.live) { steamBtn.classList.remove('on'); steamBtn.querySelector('.st-label').textContent = 'Connect Steam Controller'; steamBtn.hidden = !steam.canConnect; } gpConnected = !!activePad(); if (!gpConnected && gpPollId) { clearInterval(gpPollId); gpPollId = null; } flashToast('Game controller disconnected'); });
+  if (activePad()) padOn();
 
   function readGamepad(dt) {
     const out = { f: 0, s: 0, run: false, active: false };
@@ -448,6 +449,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     const lx = gpDead(gp.axes[0] || 0), ly = gpDead(gp.axes[1] || 0);
     const rx = gpDead(gp.axes[2] || 0), ry = gpDead(gp.axes[3] || 0);
     const df = (btn(12) ? 1 : 0) - (btn(13) ? 1 : 0), ds = (btn(15) ? 1 : 0) - (btn(14) ? 1 : 0);
+    const pad = gp.pad || { x: 0, y: 0 }, grip = [18, 19, 20, 21].some(btn);
     if (menuOpen) {
       const axisDir = ly < -0.45 ? -1 : ly > 0.45 ? 1 : 0;
       if (edge(12) || (axisDir === -1 && gpMenuAxis !== -1)) { setMenuIdx(menuIdx - 1); out.active = true; }
@@ -457,10 +459,10 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
       gpPrev = gp.buttons.map(b => !!(b && b.pressed));
       return out;
     }
-    if (lx || ly || rx || ry || df || ds) { roamGlide = null; out.active = true; $('#hint').classList.add('gone'); }
+    if (lx || ly || rx || ry || df || ds || pad.x || pad.y) { roamGlide = null; out.active = true; $('#hint').classList.add('gone'); }
     if (edge(9)) { tour.on ? endTour() : startTour(); out.active = true; }
     if (edge(3) || edge(8)) { toggleMode(); out.active = true; }
-    if (edge(0) || edge(2)) {
+    if (edge(0) || edge(2) || edge(17)) {
       out.active = true;
       if (tour.on) tourNext();
       else if (mode === 'walk') tryToggleCenterDoor();
@@ -472,9 +474,10 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     }
     if (mode === 'walk') {
       out.f = -ly + df; out.s = lx + ds;
-      out.run = btn(4) || btn(6) || btn(7) || btn(10);
+      out.run = btn(4) || btn(6) || btn(7) || btn(10) || grip;
       if (tour.on && (Math.abs(out.f) > 0.2 || Math.abs(out.s) > 0.2)) endTour();
       if (!tour.on && (rx || ry)) { player.yaw -= rx * 2.2 * dt; player.pitch = Math.max(-1.3, Math.min(1.3, player.pitch - ry * 1.6 * dt)); }
+      if (!tour.on && (pad.x || pad.y)) look(pad.x * 480, pad.y * 480);   // a swipe right across the trackpad turns a little under half way round
     } else {
       if (lx || rx) orbit.az -= (lx + rx) * 1.6 * dt;
       if (ly) orbit.el = Math.min(1.45, Math.max(0.15, orbit.el + ly * 1.1 * dt));
@@ -592,6 +595,8 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   // ---------- performance: fuse static meshes that share a material into 40 ft chunks ----------
   { const protect = new Set([liftG, skirt, gate]); [swingDoors, restDoors, genDoors].forEach(l => l.forEach(d => protect.add(d.pivot)));
     scene.updateMatrixWorld(true);
+    const flat = []; root.traverse(o => { if (!o.isMesh || !o.material || o.material.transparent || !o.visible || o === ground) return; for (let p = o; p && p !== root; p = p.parent) if (protect.has(p) || p.visible === false) return; flat.push(o); });
+    const t0_ = performance.now(), slid = HT.separate(THREE, flat); window.__sep = [flat.length, slid, Math.round(performance.now() - t0_)];
     const CH = 40, buckets = new Map(), c = new THREE.Vector3(); let before = 0, merged = 0;
     root.traverse(o => {
       if (!o.isMesh) return; before++;
@@ -974,6 +979,6 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   requestAnimationFrame(frame);
   $('#loading').hidden = true;
   window.__ready = true;
-  window.__p = player;
+  window.__p = player; window.__stage = stage;
 });
 }

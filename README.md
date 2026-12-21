@@ -13,6 +13,7 @@ Interactive first-floor 3D walkthrough for the **Habitat for Humanity of Metro L
   - `shell.js`: site, facade, walls, doors, stairs, lift, ceilings and signs
   - `furniture.js`: shared furniture, tools and plants
   - `public.js`, `offices.js`, `kitchen.js`, `workshop.js`, `storage.js`, `room102.js`, `room104.js`, `room105.js`: the rooms
+  - `steam.js`: Steam Controller support (direct WebHID link, and button order for the Linux driver)
   - `app.js`: collision, controls, HUD, minimap, guided tour and the frame loop
 - [`build.mjs`](build.mjs): run `node build.mjs` after changing anything in `src/` to rebuild `index.html`. No packages to install.
 
@@ -27,3 +28,4 @@ Add `?post=0` to the address to turn off ambient occlusion and bloom on a slow c
   - **Desktop**: `W A S D` / arrow keys to walk, `Shift` to run, mouse drag or click-to-lock to look, click or `E` to open/close doors, `M` for 3D overview.
   - **Mobile**: Landscape orientation prompt with on-screen thumbstick, look-drag, Door, Run, Level, and collapsible floor-plan minimap.
   - **Gamepad**: Left stick / D-pad to walk, right stick to look, `A` to select / open doors / advance tour, `B` to pause or level view, `Start` to toggle Guided Tour.
+  - **Steam Controller** (2026, wired, Bluetooth or puck): works without Steam. Press **Connect Steam Controller** on the title screen in Chrome or Edge and pick it from the list. On Linux with kernel 7.3 or newer you can instead hold the controller's Menu button (≡) for one second, which takes it out of mouse mode. Left stick walks, right stick or right trackpad looks, `A` or a right trackpad click opens doors, `B` levels the view, `Y` toggles the overview, grips, bumper or triggers run, Menu toggles the tour.

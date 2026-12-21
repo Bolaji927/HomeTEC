@@ -154,6 +154,12 @@ body.menu-open #head,body.menu-open #acts,body.menu-open #tag,body.menu-open #ma
 #startMenu .sm-btn.selected::before,#startMenu .sm-btn:focus-visible::before{opacity:1;transform:scaleY(1)}
 #startMenu .sm-btn.selected .sm-arrow,#startMenu .sm-btn:focus-visible .sm-arrow{opacity:1;transform:translateX(0)}
 #startMenu .sm-foot{display:flex;align-items:center;gap:8px;margin-top:2px;font-size:12px;font-weight:600;color:rgba(235,241,247,.8);text-shadow:0 1px 6px rgba(0,0,0,.7)}
+#steamBtn{align-self:flex-start;display:inline-flex;align-items:center;gap:9px;padding:8px 13px 8px 11px;border-radius:9px;border:1px solid rgba(255,255,255,.28);background:rgba(16,23,32,.52);color:#fff;font:600 13px Archivo,system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#steamBtn[hidden]{display:none}
+#steamBtn:hover,#steamBtn:focus-visible{outline:none;border-color:rgba(255,255,255,.8);background:rgba(18,28,40,.76)}
+#steamBtn svg{width:22px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5}
+#steamBtn.on{border-color:#5fd08a;color:#c9f5d8}
+#steamNote{margin:0;max-width:400px;font-size:12.5px;line-height:1.4;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.8)}
 #startMenu .sm-foot kbd{font:700 11px Archivo,system-ui,sans-serif;padding:1px 6px;border-radius:4px;border:1px solid rgba(255,255,255,.42);background:rgba(16,23,32,.48);color:#fff}
 @media (max-height:520px){
  #startMenu{padding:14px 20px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-bottom:max(14px,env(safe-area-inset-bottom,0px))}
@@ -196,6 +202,8 @@ body.menu-open #head,body.menu-open #acts,body.menu-open #tag,body.menu-open #ma
    <span class="mouse-only">Click or use <kbd>↑</kbd><kbd>↓</kbd> + <kbd>Enter</kbd> · Controller <kbd>A</kbd></span>
    <span class="touch-only">Tap an option to begin</span>
   </div>
+  <button id="steamBtn" type="button" hidden><svg viewBox="0 0 24 16" aria-hidden="true"><path d="M6.2 1h11.6c2.3 0 3.7 1.7 4.2 4l1 5.4c.5 2.600-.8 4.600-2.800 4.600-1.500 0-2.500-1-3.300-2.300l-.7-1.200H7.800l-.7 1.200C6.300 14 5.300 15 3.800 15 1.800 15 .5 13 1 10.400L2 5c.5-2.300 1.900-4 4.200-4z"/><circle cx="8" cy="6" r="1.900"/><circle cx="16" cy="6" r="1.900"/></svg><span class="st-label">Connect Steam Controller</span></button>
+  <p id="steamNote" role="status" hidden></p>
  </div>
 </div>
 <div id="cross"></div>
@@ -472,9 +480,32 @@ HT.fuseMeshes = (THREE, list, inv, m) => {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
   return new THREE.Mesh(g, m);
 };
+// Two surfaces in exactly the same plane flicker against each other. Find every pair of flat, same-facing, overlapping faces and slide the smaller
+// part about a third of a millimetre along that axis. `world` meshes must have current matrices; `space` is the frame the planes are measured in
+HT.separate = (THREE, list, space = null) => {
+  const STEP = 0.0013, M = new THREE.Matrix4(), bins = new Map(), n = list.length, area = new Float32Array(n), lv = new Int8Array(n * 3), links = [new Map(), new Map(), new Map()], cache = new Map(), Q = 1 / 0.0008;
+  list.forEach((o, i) => {
+    space ? M.multiplyMatrices(space, o.matrixWorld) : M.copy(o.matrixWorld); const e = M.elements;
+    // which local axis lands on each axis of the frame (parts turned by odd angles are skipped)
+    const ax = [0, 1, 2].map(a => { for (let l = 0; l < 3; l++) { const v = e[l * 4 + a], L = Math.hypot(e[l * 4], e[l * 4 + 1], e[l * 4 + 2]); if (Math.abs(v) > 0.99995 * L) return [l, v]; } return null; }); if (!ax[0] && !ax[1] && !ax[2]) return;
+    // flat faces of the part in its own frame: [axis, sign, position, u0, v0, u1, v1]
+    let F = cache.get(o.geometry); if (!F) { const g = o.geometry, p = g.attributes.position.array, nn = g.attributes.normal.array, m = new Map(), c = p.length / 3; for (let k = 0; k < c; k++) { const j = k * 3; for (let a = 0; a < 3; a++) { const w = nn[j + a]; if (w < 0.9995 && w > -0.9995) continue; const key = a * 2 + (w > 0 ? 1 : 0) + ':' + Math.round(p[j + a] * 2000), u = p[j + (a + 1) % 3], v = p[j + (a + 2) % 3], f = m.get(key); if (!f) m.set(key, [a, w > 0 ? 1 : -1, p[j + a], u, v, u, v]); else { if (u < f[3]) f[3] = u; if (v < f[4]) f[4] = v; if (u > f[5]) f[5] = u; if (v > f[6]) f[6] = v; } break; } }
+      F = [...m.values()].filter(f => f[5] - f[3] > 0.008 && f[6] - f[4] > 0.008); if (F.length > 60) F = []; cache.set(o.geometry, F); }
+    F.forEach(([l, s, d, u0, v0, u1, v1]) => { const a = ax.findIndex(q => q && q[0] === l); if (a < 0) return; const pt = (u, v) => { const L = [0, 0, 0]; L[l] = d; L[(l + 1) % 3] = u; L[(l + 2) % 3] = v; return [0, 1, 2].map(r => e[r] * L[0] + e[4 + r] * L[1] + e[8 + r] * L[2] + e[12 + r]); }, A = pt(u0, v0), B = pt(u1, v1), b = (a + 1) % 3, c = (a + 2) % 3;
+      const f = { i, a, s: s * Math.sign(ax[a][1]), d: A[a], b0: Math.min(A[b], B[b]), b1: Math.max(A[b], B[b]), c0: Math.min(A[c], B[c]), c1: Math.max(A[c], B[c]) }; f.ar = (f.b1 - f.b0) * (f.c1 - f.c0); area[i] = Math.max(area[i], f.ar); const k = a * 2 + (f.s > 0 ? 1 : 0) + ':' + Math.round(f.d * Q); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(f); });
+  });
+  const link = (f, g) => { const m = links[f.a], w = Math.min(f.ar, g.ar) * f.s; [[f.i, g.i], [g.i, f.i]].forEach(([p, q]) => { if (!m.has(p)) m.set(p, { to: new Set(), w: 0 }); const r = m.get(p); r.to.add(q); r.w += w; }); };
+  bins.forEach((l, k) => { const c = k.indexOf(':'), next = bins.get(k.slice(0, c + 1) + (+k.slice(c + 1) + 1)) || [], all = l.concat(next).sort((p, q) => p.b0 - q.b0);
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length && all[j].b0 < all[i].b1 - 0.004; j++) { const f = all[i], g = all[j]; if (f.i !== g.i && Math.min(f.c1, g.c1) - Math.max(f.c0, g.c0) > 0.004 && Math.min(f.b1, g.b1) - g.b0 > 0.004) link(f, g); } });
+  let moved = 0; const P = new THREE.Matrix4(), v = new THREE.Vector3();
+  links.forEach((m, a) => [...m.keys()].sort((p, q) => area[q] - area[p]).forEach(i => { const r = m.get(i), used = new Set(); r.to.forEach(j => { if (lv[j * 3 + a]) used.add(lv[j * 3 + a] > 0 ? lv[j * 3 + a] - 1 : 0); }); let k = 0; while (used.has(k)) k++; lv[i * 3 + a] = k + 1; if (!k) return;
+    const o = list[i]; v.set(0, 0, 0).setComponent(a, (r.w >= 0 ? 1 : -1) * STEP * Math.min(k, 4)); P.copy(o.parent.matrixWorld); if (space) P.premultiply(space); const e = P.invert().elements; o.position.x += e[0] * v.x + e[4] * v.y + e[8] * v.z; o.position.y += e[1] * v.x + e[5] * v.y + e[9] * v.z; o.position.z += e[2] * v.x + e[6] * v.y + e[10] * v.z; o.updateMatrix(); o.updateMatrixWorld(true); moved++; }));
+  return moved;
+};
 // Merge everything inside one moving group (a door leaf, the lift car) so it draws in a handful of calls
 HT.fuseGroup = (THREE, group) => {
   group.updateMatrixWorld(true); const inv = group.matrixWorld.clone().invert(), by = new Map();
+  { const l = []; group.traverse(o => { if (o.isMesh && o.visible && !o.material.transparent) l.push(o); }); HT.separate(THREE, l, inv); }
   group.traverse(o => { if (o.isMesh && o.visible) { if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(o); } });
   const keep = group.children.filter(c => c.isMesh && !c.visible), out = []; by.forEach((l, m) => out.push(HT.fuseMeshes(THREE, l, inv, m)));
   group.children.slice().forEach(c => { if (!keep.includes(c)) group.remove(c); }); out.forEach(o => group.add(o)); return group;
@@ -492,7 +523,7 @@ HT.createStage = ({ THREE, canvas }) => {
   const gl2 = renderer.capabilities.isWebGL2, touch = matchMedia('(pointer: coarse)').matches;
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog(lin(0xc3d6e4), 190, 620);
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.12, 1100);
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.18, 1100);
 
   // sky dome: gradient, sun haze and soft procedural clouds
   const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: new THREE.Vector3(0.2, 0.86, 0.3).normalize() } },
@@ -524,7 +555,8 @@ HT.createStage = ({ THREE, canvas }) => {
   if (wantPost) {
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), qs = new THREE.Scene(), qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; qs.add(quad);
     const VS = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
-    const sm = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: 'varying vec2 v;\n' + fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });
+    // samplers default to lowp, which some OpenGL drivers really run at 16 bits: depth read that way turns into diagonal bands on every wall
+    const sm = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: 'precision highp sampler2D;\nvarying vec2 v;\n' + fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });
     const opt = t => ({ type: t, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false });
     const main = new THREE.WebGLMultisampleRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, stencilBuffer: false }); main.samples = 4; main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
     const aoA = new THREE.WebGLRenderTarget(4, 4, opt(THREE.UnsignedByteType)), aoB = aoA.clone(), bl = [0, 1, 2].map(() => [new THREE.WebGLRenderTarget(4, 4, opt(THREE.HalfFloatType)), new THREE.WebGLRenderTarget(4, 4, opt(THREE.HalfFloatType))]);
@@ -557,9 +589,23 @@ HT.createStage = ({ THREE, canvas }) => {
         bl.forEach((p, i) => { const W = post.w >> (i + 2), H = post.h >> (i + 2); gs.uniforms.tC.value = i ? bl[i - 1][0].texture : p[0].texture; if (i) { gs.uniforms.dir.value.set(1.4 / W, 0); } else gs.uniforms.dir.value.set(1.4 / W, 0); pass(gs, p[1]); gs.uniforms.tC.value = p[1].texture; gs.uniforms.dir.value.set(0, 1.4 / H); pass(gs, p[0]); });
         fin.uniforms.ex.value = renderer.toneMappingExposure; pass(fin, null); renderer.toneMapping = tm; } };
   }
+  // ---------- working mirrors: the scene is drawn a second time from behind the glass, only for the nearest mirror in view ----------
+  const mirrors = []; let mirRT = null; const mc = new THREE.PerspectiveCamera(), V = () => new THREE.Vector3(), mN = V(), mP = V(), mT = V(), mU = V(), pl = new THREE.Plane(), q4 = new THREE.Vector4(), c4 = new THREE.Vector4(), fr = new THREE.Frustum(), pv = new THREE.Matrix4(), ball = new THREE.Sphere();
+  const addMirror = mesh => { mesh.userData.plain = mesh.material; mirrors.push(mesh); return mesh; };
+  const mirrorMat = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, M: { value: new THREE.Matrix4() } }, vertexShader: 'uniform mat4 M; varying vec4 p; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); p = M * w; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: 'uniform highp sampler2D t; varying vec4 p; void main(){ gl_FragColor = vec4(texture2DProj(t, p).rgb * vec3(0.93, 0.95, 0.945), 1.0);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}' });
+  const drawMirror = () => { if (!mirrors.length || !gl2) return; camera.updateMatrixWorld(); fr.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const eye = camera.position; let best = null, bd = 16;
+    mirrors.forEach(m => { m.material = m.userData.plain; mP.setFromMatrixPosition(m.matrixWorld); const d = mP.distanceTo(eye); if (d >= bd) return; mN.set(0, 0, 1).transformDirection(m.matrixWorld); if (mT.subVectors(eye, mP).dot(mN) < 0.05) return; ball.set(mP, 1.5); if (!fr.intersectsSphere(ball)) return; bd = d; best = m; });
+    if (!best) return; if (!mirRT) { mirRT = new THREE.WebGLRenderTarget(1024, 1024, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); mirrorMat.uniforms.t.value = mirRT.texture; }
+    mP.setFromMatrixPosition(best.matrixWorld); mN.set(0, 0, 1).transformDirection(best.matrixWorld); const flip = v => v.addScaledVector(mN, -2 * v.dot(mN));
+    mc.position.copy(flip(mT.subVectors(eye, mP))).add(mP); const f = flip(V().set(0, 0, -1).transformDirection(camera.matrixWorld)); mc.up.copy(flip(mU.set(0, 1, 0).transformDirection(camera.matrixWorld))); mc.lookAt(f.add(mc.position)); mc.updateMatrixWorld(); mc.matrixWorldInverse.copy(mc.matrixWorld).invert(); mc.near = camera.near; mc.far = camera.far; mc.projectionMatrix.copy(camera.projectionMatrix);
+    mirrorMat.uniforms.M.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(mc.projectionMatrix).multiply(mc.matrixWorldInverse);
+    // clip everything behind the glass by bending the near plane onto it
+    pl.setFromNormalAndCoplanarPoint(mN, mP).applyMatrix4(mc.matrixWorldInverse); c4.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant - 0.01); const e = mc.projectionMatrix.elements; q4.set((Math.sign(c4.x) + e[8]) / e[0], (Math.sign(c4.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); c4.multiplyScalar(2 / c4.dot(q4)); e[2] = c4.x; e[6] = c4.y; e[10] = c4.z + 1; e[14] = c4.w; mc.projectionMatrixInverse.copy(mc.projectionMatrix).invert();
+    best.visible = false; const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(mirRT); renderer.render(scene, mc); renderer.setRenderTarget(null); renderer.toneMapping = tm; best.visible = true; best.material = mirrorMat; };
   const setSize = (w, h) => { renderer.setSize(w, h, false); if (post) { const pr = renderer.getPixelRatio(); post.size(Math.floor(w * pr), Math.floor(h * pr)); } };
-  const render = () => post ? post.render() : renderer.render(scene, camera);
-  return { renderer, scene, camera, sun, aniso, outdoorEnv, captureInterior, setSize, render, post, touch, lin };
+  const render = () => { drawMirror(); post ? post.render() : renderer.render(scene, camera); };
+  return { renderer, scene, camera, sun, aniso, outdoorEnv, captureInterior, addMirror, setSize, render, post, touch, lin };
 };
 </script>
 <script>/* js/shell.js */
@@ -674,13 +720,6 @@ HT.buildShell = C => {
   [[24.6, 67.1, 30.2, 71], [-5, 47.6, -0.5, 52.3]].forEach(([x0, z0, x1, z1]) => solid(x0, z0, x1, z1, -3, -0.02, stone, 0.03)); rail([[24.8, -0.02, 67.3], [24.8, 3.4, 67.3], [24.8, 3.4, 70.8], [30.0, 3.4, 70.8], [30.0, 3.4, 67.3], [30.0, -0.02, 67.3]], M.blackMetal); [1.2, 2.3].forEach(y => rail([[24.8, y, 67.3], [24.8, y, 70.8], [30.0, y, 70.8], [30.0, y, 67.3]], M.blackMetal, 0.03));
   [[PIT.z0, 13.82], [17.14, PIT.z1]].forEach(([z0, z1]) => solid(113.78, z0, 115.271, z1, -3, 0)); solid(113.78, 13.827, 115.271, 17.147, 4, DECK);
 
-  // timber gable portal at the front door: the Habitat house, full size
-  { const A = at(115.5, -3, 15.487, 0), cd = outside(0xb27a4c, { tex: 'pine', roughness: 0.75 }), rf = outside(0x24425f, { roughness: 0.42, metalness: 0.5 }), X = [0.35, 4.3], E = 8.5, Rg = 11.0, hw = 2.6, ang = Math.atan2(Rg - E, hw + 0.55);
-    X.forEach(x => { [-hw, hw].forEach(z => { A.b(x - 0.3, 0, z - 0.3, x + 0.3, E, z + 0.3, cd, 0.04); A.b(x - 0.36, 0, z - 0.36, x + 0.36, 0.5, z + 0.36, coping, 0.03); const br = A.sub(x, E - 1.35, z - Math.sign(z) * 0.65, 0, Math.sign(z) * -0.78); br.b(-0.14, -0.95, -0.14, 0.14, 0.95, 0.14, cd, 0.03); }); A.b(x - 0.26, E - 0.55, -hw - 0.5, x + 0.26, E, hw + 0.5, cd, 0.04); A.b(x - 0.18, E, -0.16, x + 0.18, Rg - 0.2, 0.16, cd, 0.03); });
-    [-hw, hw].forEach(z => A.b(-0.02, E - 0.05, z - 0.24, 4.9, E + 0.35, z + 0.24, cd, 0.04)); A.b(-0.02, Rg - 0.42, -0.14, 4.9, Rg + 0.05, 0.14, cd, 0.03);
-    [-1, 1].forEach(s => { const L = Math.hypot(hw + 0.55, Rg - E), S = A.sub(0, Rg, 0, 0, s * ang); S.b(-0.02, 0.0, s > 0 ? 0 : -L - 0.35, 5.2, 0.1, s > 0 ? L + 0.35 : 0, M.oak, 0); S.b(-0.02, 0.1, s > 0 ? 0 : -L - 0.4, 5.3, 0.17, s > 0 ? L + 0.4 : 0, rf, 0.01); for (let x = 0.15; x < 5.3; x += 1.02) S.b(x - 0.025, 0.17, s > 0 ? 0 : -L - 0.4, x + 0.025, 0.31, s > 0 ? L + 0.4 : 0, rf, 0.01); X.concat(2.3).forEach(x => S.b(x - 0.13, -0.36, s > 0 ? 0.1 : -L, x + 0.13, 0, s > 0 ? L : -0.1, cd, 0.03)); });
-    A.b(-0.05, Rg + 0.05, -0.2, 5.35, Rg + 0.22, 0.2, rf, 0.05); [2.3].forEach(x => { A.cy(x, E - 1.35, 0, 0.018, 3.7, M.black, 8); A.lathe(x, E - 1.9, 0, [[0.42, 0], [0.4, 0.05], [0.16, 0.36], [0.09, 0.5], [0, 0.52]], M.blackMetal, 24, 1); A.ball(x, E - 1.75, 0, 0.13, M.glow, 14); });
-    [-hw, hw].forEach(z => X.forEach(x => markRect(115.5 + x - 0.3, 15.487 + z - 0.3, 115.5 + x + 0.3, 15.487 + z + 0.3))); }
   // planters, benches, bike rack and bollard lights along the walk
   const shrub = v => A => { const c = []; for (let i = 0; i < 5; i++) c.push([Math.cos(i * 1.3 + v) * 0.55, 0.65 + (i % 3) * 0.2, Math.sin(i * 1.3 + v) * 0.5, 0.62, 130]); A.add(foliage(c, 0.3, 40 + v), outLeaf[v]); };
   const planter = (x0, z0, x1, z1) => { solid(x0, z0, x1, z1, -3, -1.55, stone, 0.05); solid(x0 + 0.15, z0 + 0.15, x1 - 0.15, z1 - 0.15, -1.6, -1.52, M.soil); for (let z = z0 + 0.9; z < z1 - 0.4; z += 1.45) stamp('shrub' + (Math.round(z) % 3), (x0 + x1) / 2, -1.7, z, z * 2, shrub(Math.round(z) % 3)); markInto(coll, x0, z0, Math.min(x1, 117.9), z1); };
@@ -1162,7 +1201,7 @@ HT.models.push(C => {
     markRect(xt - 0.9, 1.5, xt + 0.9, 4.0);
     // floating oak vanity with a vessel basin and a backlit round-cornered mirror
     { const A = at(xs, 0, W, 0); A.b(-1.1, 2.28, 0, 1.05, 2.44, 1.36, M.oak, 0.025); [-0.95, 0.9].forEach(x => { A.b(x - 0.03, 1.75, 0, x + 0.03, 2.28, 0.05, M.blackMetal, 0.008); A.b(x - 0.03, 2.22, 0, x + 0.03, 2.28, 1.1, M.blackMetal, 0.008); }); A.lathe(0, 2.44, 0.76, [[0, 0], [0.36, 0], [0.5, 0.1], [0.56, 0.38], [0.545, 0.4], [0.53, 0.38], [0.46, 0.12], [0.3, 0.05], [0, 0.04]], M.porcelain, 40); A.lathe(0, 2.48, 0.76, [[0, 0], [0.07, 0], [0.09, 0.015], [0, 0.02]], M.chrome, 18); A.lathe(0, 2.44, 0.13, [[0, 0], [0.075, 0], [0.075, 0.02], [0.05, 0.04], [0.05, 0.75], [0, 0.75]], M.brass, 20); A.tube([[0, 3.05, 0.13], [0, 3.1, 0.52], [0, 3.0, 0.56]], 0.034, M.brass, { bend: 0.08, seg: 12 }); A.tube([[0.03, 2.9, 0.13], [0.2, 2.98, 0.13]], 0.018, M.brass, { seg: 8 }); A.lathe(0, 1.3, 0.76, [[0.06, 0.98], [0.06, 0.4], [0.11, 0.36], [0.11, 0.05], [0.09, 0], [0, 0]].reverse(), M.chrome, 20); A.tube([[0, 1.55, 0.76], [0, 1.55, 0.0]], 0.045, M.chrome, { seg: 12 }); [-0.3, 0.3].forEach(x => { A.cz(x, 1.55, 0, 0.05, 0.12, M.chrome, 12); A.tube([[x, 1.55, 0.12], [x, 1.9, 0.14], [x * 0.3, 2.28, 0.16]], 0.016, M.steel, { bend: 0.1, seg: 6 }); });
-      A.add(extr(K.rrShape(1.7, 2.6, 0.42), 0.04), M.glowSoft, -0.05, 5.0, 0.0); A.add(extr(K.rrShape(1.6, 2.5, 0.38), 0.05, { bevel: 0.012 }), M.blackMetal, -0.05, 5.0, 0.04); A.add(new THREE.ShapeGeometry(K.rrShape(1.52, 2.42, 0.35)), M.mirror, -0.05, 5.0, 0.094);
+      A.add(extr(K.rrShape(1.7, 2.6, 0.42), 0.04), M.glowSoft, -0.05, 5.0, 0.0); A.add(extr(K.rrShape(1.6, 2.5, 0.38), 0.05, { bevel: 0.012 }), M.blackMetal, -0.05, 5.0, 0.04); C.stage.addMirror(A.add(new THREE.ShapeGeometry(K.rrShape(1.52, 2.42, 0.35)), M.mirror.clone(), -0.05, 5.0, 0.106));
       A.lathe(0.78, 2.44, 0.5, [[0, 0], [0.12, 0], [0.13, 0.03], [0.13, 0.34], [0.04, 0.42], [0.025, 0.52], [0, 0.52]], mat(0x7a4a22, { roughness: 0.15 }), 18); A.tube([[0.78, 2.95, 0.5], [0.78, 3.03, 0.5], [0.78, 3.03, 0.62]], 0.013, M.black, { bend: 0.03, seg: 6 }); const q = stamp('plant-fern', -0.82, 2.44, 0.55, ri, F.plants.fern, A.g); q.scale.setScalar(0.55);
       A.b(1.18, 3.7, 0, 1.76, 4.95, 0.36, M.steel, 0.03); A.b(1.28, 3.72, 0.345, 1.66, 3.8, 0.365, M.black, 0.006); A.b(1.32, 3.56, 0.12, 1.62, 3.74, 0.135, M.paper, 0); A.lathe(1.45, 0, 0.6, [[0, 0], [0.32, 0], [0.34, 0.03], [0.34, 1.5], [0.3, 1.56], [0.2, 1.56], [0.2, 1.5], [0, 1.4]], M.steel, 30); }
     markRect(xs - 1.1, 1.5, xs + 1.8, 2.95);
@@ -1930,6 +1969,81 @@ HT.models.push(C => {
   }
 });
 </script>
+<script>/* js/steam.js */
+/* Steam Controller support. Every controller is handed to the app as one "standard gamepad" shape: axes [lx, ly, rx, ry], buttons 0-16,
+   17 = right trackpad click, 18-21 = grips (L4, R4, L5, R5), plus `pad`, the finger movement on the right trackpad since the last read.
+   Two routes, whichever the browser offers:
+   - Gamepad API. Newer Chromium maps the controller itself; where it does not, the raw Linux hid-steam order is remapped here.
+     The Linux driver keeps the 2026 controller in mouse-and-keyboard mode until its Menu button is held for half a second.
+   - WebHID (Chrome, Edge): a direct link chosen once from the browser's own device list. No Steam and no driver needed. */
+window.HT = window.HT || {};
+HT.createSteam = ({ onChange, onInput }) => {
+  const VALVE = 0x28de, DIRECT = [0x1302, 0x1303, 0x1304, 0x1305];
+  const B = v => ({ pressed: v > 0.5, touched: v > 0, value: v }), clamp = v => Math.max(-1, Math.min(1, v));
+  const isSteam = gp => /28de|steam ?(controller|deck)/i.test(gp.id);
+
+  // finger movement on a trackpad; it reads 0,0 whenever the finger is up
+  const swipe = () => { let px = 0, py = 0, down = false; return (x, y, touch) => { const o = touch && down ? { x: x - px, y: y - py } : { x: 0, y: 0 }; px = x; py = y; down = touch; return o; }; };
+
+  // ---------- raw Linux layout: buttons in evdev code order. The 2015 controller has no quick-access button, so everything after index 1 sits one lower ----------
+  const padMove = swipe(), rested = {};
+  const remap = gp => {
+    if (gp.mapping === 'standard' || !isSteam(gp) || gp.buttons.length < 20) return gp;
+    const o = gp.buttons.length >= 24 ? 1 : 0, a = gp.axes, b = i => gp.buttons[i] || B(0), n = a.length;
+    // triggers rest at -1, but read 0 until first touched
+    const trig = (ax, dig) => { const v = a[ax]; if (v < -0.9) rested[ax] = true; return B(Math.max(b(dig).pressed ? 1 : 0, rested[ax] ? (v + 1) / 2 : 0)); };
+    const S = 2 + o, touch = o ? !!(a[6] || a[7]) : !!(a[2] || a[3]);
+    return { id: gp.id, connected: true, mapping: 'standard', timestamp: gp.timestamp, axes: [a[0], a[1], a[2], a[3]], pad: o ? padMove(a[6], -a[7], touch) : null,
+      buttons: [b(S), b(S + 1), b(S + 2), b(S + 3), b(S + 4), b(S + 5), trig(n - 1, S + 6), trig(n - 2, S + 7), b(S + 8), b(S + 9), b(S + 11), b(S + 12), b(S + 13), b(S + 14), b(S + 15), b(S + 16), b(S + 10), b(1), b(S + 17), b(S + 18), o ? b(S + 19) : B(0), o ? b(S + 20) : B(0)] };
+  };
+
+  // ---------- direct link over WebHID ----------
+  const hid = navigator.hid && isSecureContext ? navigator.hid : null;
+  const links = new Map(); let state = null, pad = { x: 0, y: 0 }, lastSeen = 0, live = false, beat = null; const hidMove = swipe();
+  const setLive = v => { if (v !== live) { live = v; if (!v) state = null; onChange(v); } };
+  const feature = (d, bytes) => { let len = 63; for (const c of d.collections) for (const r of c.featureReports || []) if (r.reportId === 1) len = r.items.reduce((s, i) => s + i.reportSize * i.reportCount, 0) >> 3; const buf = new Uint8Array(Math.max(len, bytes.length)); buf.set(bytes); return d.sendFeatureReport(1, buf).catch(() => {}); };
+  // off: stop acting as mouse and keyboard. The controller goes back on its own when these messages stop, so a crashed tab never strands it
+  const quiet = d => feature(d, [0x81]).then(() => feature(d, [0x87, 3, 9, 0, 0])), restore = d => feature(d, [0x85]).then(() => feature(d, [0x8e]));
+  const report = e => {
+    if ((e.reportId !== 0x42 && e.reportId !== 0x45) || e.data.byteLength < 27) return;
+    const v = e.data, s16 = i => v.getInt16(i, true), ax = i => clamp(s16(i) / 32767), b = (byte, bit) => B(v.getUint8(byte) >> bit & 1), tr = i => Math.max(0, clamp(s16(i) / 32767));   // offsets are the driver's minus the report id
+    const m = hidMove(ax(23), -ax(25), !!(v.getUint8(3) >> 5 & 1)); pad.x += m.x; pad.y += m.y;
+    const was = state;
+    state = { id: 'Steam Controller (direct)', connected: true, mapping: 'standard', timestamp: e.timeStamp, axes: [ax(9), -ax(11), ax(13), -ax(15)],
+      buttons: [b(1, 0), b(1, 1), b(1, 2), b(1, 3), b(3, 3), b(2, 1), B(Math.max(tr(5), b(4, 3).value)), B(Math.max(tr(7), b(3, 7).value)), b(2, 6), b(1, 6), b(2, 7), b(1, 5), b(2, 5), b(2, 2), b(2, 4), b(2, 3), b(3, 0), b(3, 6), b(3, 1), b(1, 7), b(3, 2), b(2, 0)] };
+    lastSeen = performance.now(); links.set(e.device, true); if (!live) { quiet(e.device); setLive(true); }
+    if (m.x || m.y || state.axes.some(a => Math.abs(a) > 0.16) || state.buttons.some((q, i) => q.pressed || (was && was.buttons[i].pressed))) onInput();
+  };
+  const tick = () => { if (live && performance.now() - lastSeen > 3000) setLive(false); if (!document.hidden) links.forEach((on, d) => { if (on && d.opened) quiet(d); }); };
+  const open = async d => {
+    if (links.has(d) || d.vendorId !== VALVE || !DIRECT.includes(d.productId) || !d.collections.some(c => (c.inputReports || []).some(r => r.reportId === 0x42 || r.reportId === 0x45))) return false;
+    try { if (!d.opened) await d.open(); } catch (_) { return false; }
+    links.set(d, false); d.addEventListener('inputreport', report);   // the puck has several slots; only the one that reports is in use
+    if (!beat) beat = setInterval(tick, 800); return true;
+  };
+  const openAll = async list => { let n = 0; for (const d of list) if (await open(d)) n++; return n; };
+  if (hid) {
+    hid.getDevices().then(openAll).catch(() => {});   // already allowed on an earlier visit
+    hid.addEventListener('connect', e => open(e.device)); hid.addEventListener('disconnect', e => { if (links.delete(e.device) && !links.size) setLive(false); });
+    document.addEventListener('visibilitychange', () => links.forEach((on, d) => { if (on && d.opened) (document.hidden ? restore : quiet)(d); }));
+    addEventListener('pagehide', () => links.forEach((on, d) => { if (on && d.opened) restore(d); }));
+  }
+
+  let lastPad = -1;
+  return {
+    canConnect: !!hid, isSteam, get live() { return live; },
+    // must be called from a click: the browser shows its own device list. Resolves to 'ok', 'cancelled', 'busy' or 'blocked'
+    connect: async () => { let list; try { list = await hid.requestDevice({ filters: DIRECT.map(productId => ({ vendorId: VALVE, productId })) }); } catch (_) { return 'blocked'; } if (!list.length) return 'cancelled'; return await openAll(list) || links.size ? 'ok' : 'busy'; },
+    // the controller to use this frame: the direct link first, otherwise whichever gamepad moved last
+    read: () => {
+      if (live && state) { const o = { ...state, pad }; pad = { x: 0, y: 0 }; return o; }
+      const all = navigator.getGamepads ? [...navigator.getGamepads()].filter(g => g && g.connected && g.buttons.length >= 8 && !/motion sensors/i.test(g.id)) : [];
+      if (!all.length) return null;
+      const busy = all.filter(g => g.buttons.some(b => b.pressed) || g.axes.slice(0, 4).some(a => Math.abs(a) > 0.3)).sort((a, b) => b.timestamp - a.timestamp)[0];
+      if (busy) lastPad = busy.index; return remap(all.find(g => g.index === lastPad) || all[0]);
+    } };
+};
+</script>
 <script>/* js/app.js */
 /* Home TEC walkthrough: plan data, collision, controls, HUD, minimap, guided tour and the frame loop.
    The building itself is modelled in shell.js and the models-*.js files. */
@@ -2358,19 +2472,20 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   // ---------- game controller (Gamepad API) ----------
   let gpConnected = false, gpPollId = null, gpPrev = [], gpMenuAxis = 0;
   const gpDead = (v, d = 0.15) => Math.abs(v) < d ? 0 : Math.sign(v) * Math.pow((Math.abs(v) - d) / (1 - d), 1.35);
-  const activePad = () => {
-    if (!navigator.getGamepads) return null;
-    const pads = navigator.getGamepads();
-    for (let i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) return pads[i];
-    return null;
-  };
+  const steamBtn = $('#steamBtn'), steamNote = $('#steamNote'), linked = 'Steam Controller connected: left stick walks, right stick or trackpad looks, A opens doors';
+  const steam = HT.createSteam({ onInput: () => wake(400), onChange: on => { if (on) gpConnected = true; else gpConnected = !!activePad(); steamBtn.classList.toggle('on', on); steamBtn.querySelector('.st-label').textContent = on ? 'Steam Controller connected' : 'Connect Steam Controller'; if (on) steamNote.hidden = true; flashToast(on ? linked : 'Steam Controller disconnected', on ? 5000 : 2200); } });
+  const activePad = () => steam.read();
+  steamBtn.hidden = !steam.canConnect || document.body.classList.contains('touch-ui');
+  steamBtn.addEventListener('click', async () => { steamBtn.blur(); if (steam.live) return; const r = await steam.connect(); if (r === 'ok') { steamNote.textContent = 'Linked. If nothing happens, press any button on the controller to wake it.'; steamNote.hidden = steam.live; return; }
+    steamNote.textContent = r === 'busy' ? 'Another program is holding the controller. Close Steam and try again.' : r === 'cancelled' ? 'No controller was chosen. On Linux you can also hold its Menu button (≡) for one second, then press any button.' : 'This browser would not open the device list. On Linux, hold the controller\u2019s Menu button (≡) for one second, then press any button.'; steamNote.hidden = false; });
   const pollGamepadWake = () => {
-    const gp = activePad(); if (!gp) return;
-    if (gp.axes.some(a => Math.abs(a) > 0.16) || gp.buttons.some(b => b && b.pressed)) wake(400);
+    const gp = navigator.getGamepads && [...navigator.getGamepads()].find(g => g && (g.axes.slice(0, 4).some(a => Math.abs(a) > 0.16) || g.buttons.some(b => b.pressed) || (steam.isSteam(g) && g.mapping !== 'standard' && (g.axes[6] || g.axes[7]))));
+    if (gp) wake(400);
   };
-  addEventListener('gamepadconnected', () => { gpConnected = true; flashToast('Game controller connected'); if (!gpPollId) gpPollId = setInterval(pollGamepadWake, 120); wake(); });
-  addEventListener('gamepaddisconnected', () => { gpConnected = !!activePad(); if (!gpConnected && gpPollId) { clearInterval(gpPollId); gpPollId = null; } flashToast('Game controller disconnected'); });
-  if (activePad()) { gpConnected = true; gpPollId = setInterval(pollGamepadWake, 120); }
+  const padOn = () => { gpConnected = true; if (!gpPollId) gpPollId = setInterval(pollGamepadWake, 120); };
+  addEventListener('gamepadconnected', e => { if (/motion sensors/i.test(e.gamepad.id)) return; padOn(); if (steam.isSteam(e.gamepad) && !steam.live) { steamBtn.hidden = false; steamBtn.classList.add('on'); steamBtn.querySelector('.st-label').textContent = 'Steam Controller connected'; steamNote.hidden = true; } flashToast(steam.isSteam(e.gamepad) ? linked : 'Game controller connected', 5000); wake(); });
+  addEventListener('gamepaddisconnected', () => { if (!steam.live) { steamBtn.classList.remove('on'); steamBtn.querySelector('.st-label').textContent = 'Connect Steam Controller'; steamBtn.hidden = !steam.canConnect; } gpConnected = !!activePad(); if (!gpConnected && gpPollId) { clearInterval(gpPollId); gpPollId = null; } flashToast('Game controller disconnected'); });
+  if (activePad()) padOn();
 
   function readGamepad(dt) {
     const out = { f: 0, s: 0, run: false, active: false };
@@ -2381,6 +2496,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     const lx = gpDead(gp.axes[0] || 0), ly = gpDead(gp.axes[1] || 0);
     const rx = gpDead(gp.axes[2] || 0), ry = gpDead(gp.axes[3] || 0);
     const df = (btn(12) ? 1 : 0) - (btn(13) ? 1 : 0), ds = (btn(15) ? 1 : 0) - (btn(14) ? 1 : 0);
+    const pad = gp.pad || { x: 0, y: 0 }, grip = [18, 19, 20, 21].some(btn);
     if (menuOpen) {
       const axisDir = ly < -0.45 ? -1 : ly > 0.45 ? 1 : 0;
       if (edge(12) || (axisDir === -1 && gpMenuAxis !== -1)) { setMenuIdx(menuIdx - 1); out.active = true; }
@@ -2390,10 +2506,10 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
       gpPrev = gp.buttons.map(b => !!(b && b.pressed));
       return out;
     }
-    if (lx || ly || rx || ry || df || ds) { roamGlide = null; out.active = true; $('#hint').classList.add('gone'); }
+    if (lx || ly || rx || ry || df || ds || pad.x || pad.y) { roamGlide = null; out.active = true; $('#hint').classList.add('gone'); }
     if (edge(9)) { tour.on ? endTour() : startTour(); out.active = true; }
     if (edge(3) || edge(8)) { toggleMode(); out.active = true; }
-    if (edge(0) || edge(2)) {
+    if (edge(0) || edge(2) || edge(17)) {
       out.active = true;
       if (tour.on) tourNext();
       else if (mode === 'walk') tryToggleCenterDoor();
@@ -2405,9 +2521,10 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     }
     if (mode === 'walk') {
       out.f = -ly + df; out.s = lx + ds;
-      out.run = btn(4) || btn(6) || btn(7) || btn(10);
+      out.run = btn(4) || btn(6) || btn(7) || btn(10) || grip;
       if (tour.on && (Math.abs(out.f) > 0.2 || Math.abs(out.s) > 0.2)) endTour();
       if (!tour.on && (rx || ry)) { player.yaw -= rx * 2.2 * dt; player.pitch = Math.max(-1.3, Math.min(1.3, player.pitch - ry * 1.6 * dt)); }
+      if (!tour.on && (pad.x || pad.y)) look(pad.x * 480, pad.y * 480);   // a swipe right across the trackpad turns a little under half way round
     } else {
       if (lx || rx) orbit.az -= (lx + rx) * 1.6 * dt;
       if (ly) orbit.el = Math.min(1.45, Math.max(0.15, orbit.el + ly * 1.1 * dt));
@@ -2525,6 +2642,8 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   // ---------- performance: fuse static meshes that share a material into 40 ft chunks ----------
   { const protect = new Set([liftG, skirt, gate]); [swingDoors, restDoors, genDoors].forEach(l => l.forEach(d => protect.add(d.pivot)));
     scene.updateMatrixWorld(true);
+    const flat = []; root.traverse(o => { if (!o.isMesh || !o.material || o.material.transparent || !o.visible || o === ground) return; for (let p = o; p && p !== root; p = p.parent) if (protect.has(p) || p.visible === false) return; flat.push(o); });
+    const t0_ = performance.now(), slid = HT.separate(THREE, flat); window.__sep = [flat.length, slid, Math.round(performance.now() - t0_)];
     const CH = 40, buckets = new Map(), c = new THREE.Vector3(); let before = 0, merged = 0;
     root.traverse(o => {
       if (!o.isMesh) return; before++;
@@ -2907,7 +3026,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   requestAnimationFrame(frame);
   $('#loading').hidden = true;
   window.__ready = true;
-  window.__p = player;
+  window.__p = player; window.__stage = stage;
 });
 }
 </script>

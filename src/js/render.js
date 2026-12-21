@@ -9,7 +9,7 @@ HT.createStage = ({ THREE, canvas }) => {
   const gl2 = renderer.capabilities.isWebGL2, touch = matchMedia('(pointer: coarse)').matches;
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog(lin(0xc3d6e4), 190, 620);
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.12, 1100);
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.18, 1100);
 
   // sky dome: gradient, sun haze and soft procedural clouds
   const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: new THREE.Vector3(0.2, 0.86, 0.3).normalize() } },
@@ -41,7 +41,8 @@ HT.createStage = ({ THREE, canvas }) => {
   if (wantPost) {
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), qs = new THREE.Scene(), qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; qs.add(quad);
     const VS = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
-    const sm = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: 'varying vec2 v;\n' + fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });
+    // samplers default to lowp, which some OpenGL drivers really run at 16 bits: depth read that way turns into diagonal bands on every wall
+    const sm = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: 'precision highp sampler2D;\nvarying vec2 v;\n' + fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });
     const opt = t => ({ type: t, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false });
     const main = new THREE.WebGLMultisampleRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, stencilBuffer: false }); main.samples = 4; main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
     const aoA = new THREE.WebGLRenderTarget(4, 4, opt(THREE.UnsignedByteType)), aoB = aoA.clone(), bl = [0, 1, 2].map(() => [new THREE.WebGLRenderTarget(4, 4, opt(THREE.HalfFloatType)), new THREE.WebGLRenderTarget(4, 4, opt(THREE.HalfFloatType))]);
@@ -74,7 +75,21 @@ HT.createStage = ({ THREE, canvas }) => {
         bl.forEach((p, i) => { const W = post.w >> (i + 2), H = post.h >> (i + 2); gs.uniforms.tC.value = i ? bl[i - 1][0].texture : p[0].texture; if (i) { gs.uniforms.dir.value.set(1.4 / W, 0); } else gs.uniforms.dir.value.set(1.4 / W, 0); pass(gs, p[1]); gs.uniforms.tC.value = p[1].texture; gs.uniforms.dir.value.set(0, 1.4 / H); pass(gs, p[0]); });
         fin.uniforms.ex.value = renderer.toneMappingExposure; pass(fin, null); renderer.toneMapping = tm; } };
   }
+  // ---------- working mirrors: the scene is drawn a second time from behind the glass, only for the nearest mirror in view ----------
+  const mirrors = []; let mirRT = null; const mc = new THREE.PerspectiveCamera(), V = () => new THREE.Vector3(), mN = V(), mP = V(), mT = V(), mU = V(), pl = new THREE.Plane(), q4 = new THREE.Vector4(), c4 = new THREE.Vector4(), fr = new THREE.Frustum(), pv = new THREE.Matrix4(), ball = new THREE.Sphere();
+  const addMirror = mesh => { mesh.userData.plain = mesh.material; mirrors.push(mesh); return mesh; };
+  const mirrorMat = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, M: { value: new THREE.Matrix4() } }, vertexShader: 'uniform mat4 M; varying vec4 p; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); p = M * w; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: 'uniform highp sampler2D t; varying vec4 p; void main(){ gl_FragColor = vec4(texture2DProj(t, p).rgb * vec3(0.93, 0.95, 0.945), 1.0);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}' });
+  const drawMirror = () => { if (!mirrors.length || !gl2) return; camera.updateMatrixWorld(); fr.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const eye = camera.position; let best = null, bd = 16;
+    mirrors.forEach(m => { m.material = m.userData.plain; mP.setFromMatrixPosition(m.matrixWorld); const d = mP.distanceTo(eye); if (d >= bd) return; mN.set(0, 0, 1).transformDirection(m.matrixWorld); if (mT.subVectors(eye, mP).dot(mN) < 0.05) return; ball.set(mP, 1.5); if (!fr.intersectsSphere(ball)) return; bd = d; best = m; });
+    if (!best) return; if (!mirRT) { mirRT = new THREE.WebGLRenderTarget(1024, 1024, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); mirrorMat.uniforms.t.value = mirRT.texture; }
+    mP.setFromMatrixPosition(best.matrixWorld); mN.set(0, 0, 1).transformDirection(best.matrixWorld); const flip = v => v.addScaledVector(mN, -2 * v.dot(mN));
+    mc.position.copy(flip(mT.subVectors(eye, mP))).add(mP); const f = flip(V().set(0, 0, -1).transformDirection(camera.matrixWorld)); mc.up.copy(flip(mU.set(0, 1, 0).transformDirection(camera.matrixWorld))); mc.lookAt(f.add(mc.position)); mc.updateMatrixWorld(); mc.matrixWorldInverse.copy(mc.matrixWorld).invert(); mc.near = camera.near; mc.far = camera.far; mc.projectionMatrix.copy(camera.projectionMatrix);
+    mirrorMat.uniforms.M.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(mc.projectionMatrix).multiply(mc.matrixWorldInverse);
+    // clip everything behind the glass by bending the near plane onto it
+    pl.setFromNormalAndCoplanarPoint(mN, mP).applyMatrix4(mc.matrixWorldInverse); c4.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant - 0.01); const e = mc.projectionMatrix.elements; q4.set((Math.sign(c4.x) + e[8]) / e[0], (Math.sign(c4.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); c4.multiplyScalar(2 / c4.dot(q4)); e[2] = c4.x; e[6] = c4.y; e[10] = c4.z + 1; e[14] = c4.w; mc.projectionMatrixInverse.copy(mc.projectionMatrix).invert();
+    best.visible = false; const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(mirRT); renderer.render(scene, mc); renderer.setRenderTarget(null); renderer.toneMapping = tm; best.visible = true; best.material = mirrorMat; };
   const setSize = (w, h) => { renderer.setSize(w, h, false); if (post) { const pr = renderer.getPixelRatio(); post.size(Math.floor(w * pr), Math.floor(h * pr)); } };
-  const render = () => post ? post.render() : renderer.render(scene, camera);
-  return { renderer, scene, camera, sun, aniso, outdoorEnv, captureInterior, setSize, render, post, touch, lin };
+  const render = () => { drawMirror(); post ? post.render() : renderer.render(scene, camera); };
+  return { renderer, scene, camera, sun, aniso, outdoorEnv, captureInterior, addMirror, setSize, render, post, touch, lin };
 };
