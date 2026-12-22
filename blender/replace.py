@@ -7,7 +7,7 @@ def T(x=0, y=0, z=0, ry=0, k=1, rx=0, rz=0):
     if rz: a, b = math.cos(rz), math.sin(rz); R = R @ np.array([[a, -b, 0], [b, a, 0], [0, 0, 1]])
     M = np.eye(4); M[:3, :3] = R * k; M[:3, 3] = (x, y, z); return M
 def unit(M): M = M.copy(); M[:3, :3] /= np.linalg.norm(M[:3, :3], axis=0); return M
-CLOTH = {'g0': 0xd39836, 'g1': 0xb0583a}; CAFE = {8230275: 0x7d9583, 13208124: 0xcf8f3a}
+CLOTH = {'g0': 0xd39836, 'g1': 0xb0583a, 'g2': 0x7f9c88, 'g3': 0x2c4a68}; CAFE = {8230275: 0x7d9583, 13208124: 0xcf8f3a}
 fab = lambda c, ns=1.2: dict(c=c, surf='weave', r=1., ns=ns)
 count = {}
 def turn(k, L): i = count.get(k, 0); count[k] = i + 1; return L[i % len(L)]
@@ -27,7 +27,7 @@ def replace(n, S):
     if k == 'plant-pothos': return [(turn(k, ['leafy1', 'fern1', 'leafy3', 'leafy2', 'fern2']), U @ T(k=.85), {})]
     if k == 'plant-snake': return [(turn(k, ['succulent', 'leafy3']), U @ T(k=1.05), {})]
     if k in ('tree0', 'tree1', 'tree2'): return [(k, M @ T(k=.95), {})]
-    if k == 'tool-wrench': return [(turn(k, ['wrench', 'wrench', 'ratchet']), M, {})]
+    if k == 'tool-wrench': return [(turn(k + ' office' if M[0, 3] < 24 else k, ['wrench', 'wrench', 'ratchet']), M, {})]
     if k == 'tool-tape': return [('tape', M @ T(0, -.26, .09), {})]
     if k in ('tool-hammer', 'tool-pliers', 'tool-driver', 'tool-saw'): return [(k[5:], M, {})]
     if k == 'drill': return [('drill', M @ T(*a[:4]), {})]

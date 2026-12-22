@@ -1,6 +1,8 @@
 #!/bin/bash
 # Runs the whole Blender pipeline and rebuilds index.html. About two hours on a desktop graphics card, nearly all of it step 4.
 #   BLENDER=/path/to/blender blender/make.sh [step to start from, 0-7]
+#   After changing a few rooms only, start at step 1 with their rectangle on the plan, in feet (west, north, east, south), and just those are lit again:
+#   ONLY=0,14.3,24.3,66 BLENDER=... blender/make.sh 1
 set -e; cd "$(dirname "$0")"; B=${BLENDER:-blender}; PY=${PYTHON:-$(dirname "$(readlink -f "$B")")/5.3/python/bin/python3.13}; from=${1:-0}
 export PYTHONDONTWRITEBYTECODE=1; run() { [ "$1" -ge "$from" ] || return 0; echo "== $2"; shift 2; "$@"; }
 run 0 'download scanned models and materials' node polyhaven.mjs

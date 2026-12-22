@@ -25,7 +25,7 @@ Interactive first-floor 3D walkthrough for the **Habitat for Humanity of Metro L
   5. `5_finish_light.py` and `6_export.py` clean it and pack it for the web
   6. `home.py` renders the title screen pictures. Camera positions are at the top of the file; `blender/make.sh 7` renders them again
   - `still.py` renders single high-quality pictures
-- [`blueprint/`](blueprint): the layout. Every wall, counter, shelf and piece of furniture is placed here in code, so this is where to move things. Run `blender/make.sh 1` afterwards.
+- [`blueprint/`](blueprint): the layout. Every wall, counter, shelf and piece of furniture is placed here in code, so this is where to move things. Run `blender/make.sh 1` afterwards. If only a few rooms changed, set `ONLY` to their rectangle in feet to light just those again; `make.sh` shows an example.
 
 `make.sh` needs Linux, Blender 5.3, node, g++, ffmpeg and Chromium, and takes two to three hours on a desktop graphics card. It is only needed after changing the building itself.
 
@@ -36,7 +36,8 @@ Scanned models and materials are from [Poly Haven](https://polyhaven.com) (CC0, 
 ## Features
 
 - **Title Screen**: eleven path-traced pictures of the building, most of them looking in at night with the lights on, change every few seconds while visitors choose **Guided Tour** or **Free Roam**. The dots, the pause button and the left and right arrow keys control them.
-- **16-Stop Guided Tour**: Zero-backtrack clockwise walkthrough covering the Lobby, Collaborative Room 101, Coffee Bar & original overhead skylight, Storage 107, IT/AV 107A, Restrooms 109–112, Warming Kitchen 113, Offices 115–120, Open Office 121, Classrooms 102–105, and Corridor 106 (8 s single-angle stops, 5 s multi-angle views, enlarged Pause/Resume control).
+- **18-Stop Guided Tour**: Zero-backtrack clockwise walkthrough covering the Lobby, Collaborative Room 101, Coffee Bar & original overhead skylight, Storage 107, IT/AV 107A, Restrooms 109–112, Warming Kitchen 113, Offices 115–120, Open Office 121, Classrooms 102–105, and Corridor 106 (8 s single-angle stops, 5 s multi-angle views, enlarged Pause/Resume control).
+- **Offices**: 115 Program Director, 116 Operations Manager, 117 Senior Project Manager, 118 and 119 Project Managers, 120 Intake & Admin Coordinator, plus volunteer desks in 121. Each has its own layout, whiteboard, wall sign and door plate. To put real names on the door plates, edit the `STAFF` list at the top of `blueprint/js/offices.js`.
 - **Built in Blender**: furniture, plants and tools are detailed or scanned models with scanned wood, fabric, brick, concrete and leather.
 - **Realistic Lighting**: the light in every room is rendered ahead of time in Blender, so it bounces between walls, floor and furniture the way real light does. On top of that come live sun shadows that soften with distance, sunbeams from the windows and the three Sheet A130 skylights, mirror-like polished floors, a reflection probe in every room, and exposure that settles like an eye when you walk from a dark room to a bright one.
 - **Day, Golden Hour and Night**: the `Day` button (or `T`) changes the time of day, and `Lights on` (or `L`) switches the building's lamps off and on. **Empty room** and **Hide tables** have their own baked light.

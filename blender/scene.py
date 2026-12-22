@@ -120,9 +120,9 @@ class Building:
         s.ch = out; return out
     def cull(s, ray):
         """drops charts nobody can see: every ray from them is blocked within a foot and a half (backs of cabinets, buried faces)"""
-        rng = np.random.default_rng(3); keep = []
+        keep = []
         for c in s.ch:
-            P = s.parts[c['part']]; T = P['p'][P['t'][c['tris']]]; n = np.cross(T[0, 1] - T[0, 0], T[0, 2] - T[0, 0]); big = np.argsort(-np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1))[:4]; n = n / max(np.linalg.norm(n), 1e-9); ok = False
+            P = s.parts[c['part']]; T = P['p'][P['t'][c['tris']]]; rng = np.random.default_rng(np.abs(np.round(T.mean((0, 1)) * 100)).astype(int).tolist()); n = np.cross(T[0, 1] - T[0, 0], T[0, 2] - T[0, 0]); big = np.argsort(-np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1))[:4]; n = n / max(np.linalg.norm(n), 1e-9); ok = False
             for k in range(28):
                 f = T[big[k % len(big)]]; a, b = rng.random(2)
                 if a + b > 1: a, b = 1 - a, 1 - b

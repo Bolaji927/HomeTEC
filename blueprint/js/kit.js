@@ -2,7 +2,7 @@
    Every model in the building is assembled from these primitives, so edges catch light and grain follows each board. */
 window.HT = window.HT || {};
 HT.createKit = ({ THREE, root, aniso, redrawSigns }) => {
-  let s_ = 1234567; const rnd = () => (s_ = s_ * 16807 % 2147483647) / 2147483647;
+  let s_ = 1234567; const rnd = () => (s_ = s_ * 16807 % 2147483647) / 2147483647; const seed = v => v === undefined ? s_ : (s_ = v);   // the building always comes out the same; a rebuilt room puts the counter back so the rooms after it do not change
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
   const lin = c => new THREE.Color(c).convertSRGBToLinear();   // hex values are sRGB; shading happens in linear light
 
@@ -212,7 +212,7 @@ HT.createKit = ({ THREE, root, aniso, redrawSigns }) => {
     const m = new THREE.MeshStandardMaterial(Object.assign({ color: lin(0xe2e2e2), map: t, roughness: rough, emissive: glow ? 0xffffff : 0, emissiveMap: glow ? t : null, emissiveIntensity: glow * 0.7 }, alpha ? { transparent: true, alphaTest: 0.3 } : {}, o)); m.userData.redraw = go; return m;
   };
   const FF = 'Archivo, Arial, sans-serif';
-  return { THREE, rnd, V3, lin, geom, rbox, lathe, cyl, ball, tube, cushion, shell, extr, slab, rrShape, fillet, smooth, canvas, wrapT, normalFrom, fbm, vn, surf, mat, M, wrap, R, at, stamp, print, FF, HP };
+  return { THREE, rnd, seed, V3, lin, geom, rbox, lathe, cyl, ball, tube, cushion, shell, extr, slab, rrShape, fillet, smooth, canvas, wrapT, normalFrom, fbm, vn, surf, mat, M, wrap, R, at, stamp, print, FF, HP };
 };
 
 // Collapse a list of meshes into one mesh per material, baked into the space of `inv` (inverse world matrix of the destination)

@@ -606,7 +606,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     scene.updateMatrixWorld(true);
     const flat = []; root.traverse(o => { if (!o.isMesh || !o.material || o.material.transparent || !o.visible || o === ground) return; for (let p = o; p && p !== root; p = p.parent) if (protect.has(p) || p.visible === false) return; flat.push(o); });
     const t0_ = performance.now(), slid = HT.separate(THREE, flat); window.__sep = [flat.length, slid, Math.round(performance.now() - t0_)];
-    if (window.HT_EXPORT) { redrawSigns.forEach(f => f()); if (document.fonts) { await Promise.all([500, 600, 700, 800].map(w => document.fonts.load(`${w} 32px Archivo`))); redrawSigns.forEach(f => f()); } window.__export = await HT_EXPORT.run({ C, K, root, coll, tagRects, dyn }); return; }
+    if (window.HT_EXPORT) { redrawSigns.forEach(f => f()); if (document.fonts) { await Promise.all([...[500, 600, 700, 800].map(w => `${w} 32px Archivo`), ...HT.HANDS.map(f => `32px ${f}`)].map(f => document.fonts.load(f))); redrawSigns.forEach(f => f()); } window.__export = await HT_EXPORT.run({ C, K, root, coll, tagRects, dyn }); return; }
     const CH = 40, buckets = new Map(), c = new THREE.Vector3(); let before = 0, merged = 0;
     root.traverse(o => {
       if (!o.isMesh) return; before++;
@@ -696,11 +696,20 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
       { yaw: PI_, pitch: -0.12, label: 'Range wall', text: 'A 30 in. gas range with an over-the-range microwave, between base and upper cabinets.' },
       { yaw: -H, label: 'Sink wall', text: 'A double sink and a dishwasher for cleanup after classes and events.' },
       { yaw: H, label: 'Fridge wall', text: 'A counter-depth refrigerator and extra base cabinets along the west wall.' } ] },
-    { p: [[-2.5, 11.4], [12.5, 11.4], [12.2, 24], [12.2, 34]], yaw: -H, title: 'Offices 115-120', text: 'Six private offices line this central corridor, each with an L-shaped desk and a whiteboard.' },
+    { p: [[-2.5, 11.4], [12.5, 11.4], [12, 17], [12, 24.6]], title: 'Offices 115 and 116', views: [
+      { yaw: 1.08, pitch: -0.05, label: 'Program Director', text: 'A walnut desk that faces the door, two chairs for visitors, the goals for 2027 and the golden shovel from the groundbreaking.' },
+      { yaw: -1.08, pitch: -0.05, label: 'Operations Manager', text: 'A standing desk under the year planner, with keys, radios, supplies and the daily building checks close at hand.' } ] },
+    { p: [[12, 28], [12, 35.7]], title: 'Offices 117 and 118', views: [
+      { yaw: 1.08, pitch: -0.05, label: 'Senior Project Manager', text: 'A plan table over flat files, rolled drawings and the build schedule on the wall.' },
+      { yaw: -1.08, pitch: -0.05, label: 'Project Manager', text: 'A round table for meeting homeowners, finish samples to touch and a sticky-note board of every open job.' } ] },
+    { p: [[12, 39], [12, 46.7]], title: 'Offices 119 and 120', views: [
+      { yaw: 1.08, pitch: -0.05, label: 'Project Manager', text: 'The field office: a tool wall and bench, work boots by the door and the punch list over the desk.' },
+      { yaw: -1.08, pitch: -0.05, label: 'Intake and Admin Coordinator', text: 'Set up for visitors, with a welcome desk, sign-up forms, leaflets and the class list.' } ] },
     { p: [[12.2, 46], [12.2, 52.5]], title: 'Open Office 121', views: [
-      { yaw: PI_, label: 'Cubicles', text: 'Two 8 x 8 ft cubicles with L-shaped desks for staff.' },
-      { yaw: H, label: 'Files and exterior door', text: 'Filing cabinets along the west wall, next to the second exterior exit.' } ] },
-    { p: [[18, 50], [27.4, 50], [27.4, 55]], yaw: PI_, title: 'Corridor 106 · exit', text: 'A 48 in. exit door with a panic bar. Lit exit signs throughout the building point to the nearest way out.' },
+      { yaw: PI_, label: 'Volunteer desks', text: 'Two 8 x 8 ft cubicles for volunteers: one for calls and scheduling, one for packing class kits.' },
+      { yaw: 0.72, label: 'Thank-you wall', text: 'Snapshots of the volunteers, next to the second exterior exit.' },
+      { yaw: -0.72, pitch: -0.08, label: 'Volunteer cubbies', text: 'Cubbies for bags and hard hats, with safety vests ready to grab.' } ] },
+    { p: [[18, 52], [21.8, 51.2], [23, 50.1], [27.4, 50], [27.4, 55]], yaw: PI_, title: 'Corridor 106 · exit', text: 'A 48 in. exit door with a panic bar. Lit exit signs throughout the building point to the nearest way out.' },
     { p: [[27.4, 42.6], [52, 42.6], [52, 34]], title: 'Presentation wall & 100 in. TV', views: [
       { yaw: H, label: '100 in. TV', text: 'The big 100 in. screen on the office wall is used for class presentations to the whole collaborative room.' },
       { yaw: 0, pitch: 0.08, label: 'Presentation wall', text: 'The long storage wall is clad in vinyl siding with a working gutter and downspouts. A strip of OSB shows where siding was left off at the gutter.' } ] },
@@ -879,7 +888,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
 
   // unified webfont repaint: redraw every canvas sign once Archivo loads
   if (document.fonts && document.fonts.load) {
-    Promise.all([500, 600, 700, 800].map(w => document.fonts.load(`${w} 32px Archivo`).catch(() => {}))).then(() => {
+    Promise.all([...[500, 600, 700, 800].map(w => `${w} 32px Archivo`), ...HT.HANDS.map(f => `32px ${f}`)].map(f => document.fonts.load(f).catch(() => {}))).then(() => {
       redrawSigns.forEach(fn => { try { fn(); } catch (_) {} });
       wake(400);
     });

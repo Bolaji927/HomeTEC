@@ -2,7 +2,7 @@
    blender -b --factory-startup -P 3_build.py"""
 import bpy, sys, os, pickle, math, time; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np; from mathutils.bvhtree import BVHTree; from mathutils import Vector, Matrix
-from scene import *; from tobpy import maker; import replace as RP
+from scene import *; from tobpy import maker; import replace as RP, keep
 t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.unit_settings.system = 'IMPERIAL'; sc.unit_settings.scale_length = .3048
 A = pickle.load(open(WORK + '/assets.pkl', 'rb')) if os.path.exists(WORK + '/assets.pkl') else {}
 S = Building(A).run(RP.replace, RP.erased); print('parts', len(S.parts), 'placed', len(S.placed), 'materials', len(S.M.list))
@@ -25,7 +25,9 @@ for q in S.placed:
     resolved[q['key']] = o = []
     for part in A[q['asset']]:
         mi, tint, r, me = S.mat(q['slots'].get(part.get('slot')) or part['mat']); tint = np.asarray(tint, float)[None] * part['vt'][:, :3] if 'vt' in part else np.asarray(tint, float); o.append((mi, tint, part.get('vme', me), dict(part, r=r)))
-pickle.dump(dict(parts=S.parts, placed=S.placed, resolved=resolved, mats=S.M.list, LW=S.LW, LH=S.LH, charts=[(c['x'], c['y'], c['W'], c['H']) for c in S.ch]), open(WORK + '/scene.pkl', 'wb'))
+CH = [(c['x'], c['y'], c['W'], c['H']) for c in S.ch]; todo = None
+if keep.ONLY: keep.begin(WORK); todo = keep.match(WORK, S.parts, CH, S.LW, S.LH)
+pickle.dump(dict(parts=S.parts, placed=S.placed, resolved=resolved, mats=S.M.list, LW=S.LW, LH=S.LH, charts=CH), open(WORK + '/scene.pkl', 'wb'))
 
 bmat, mesh = maker(S.M, S.LW, S.LH)
 cols = {}
@@ -48,10 +50,10 @@ def zone(P):
     if z > 45: return 'Classroom 105' if x < 51.2 else 'Classroom 104' if x < 71.8 else 'Workshop 103' if x < 96.8 else 'Classroom 102'
     return 'Public rooms 100-101'
 B = {}
-for P in S.parts:
+for pi, P in enumerate(S.parts):
     if not P['vis'] or P['sp'] == 'slab': continue
     if S.M.list[P['mat']]['cls'] == 'glow': c = P['p'].mean(0); P['tint'] = lamp(S.M.list[P['mat']], c[0], c[2])
-    lm = P['uv2'][:, 0].max() >= 0; B.setdefault((zone(P), tagname(P['tags']), P['mat'], lm, P['ro'] > 0, ajar(P['grp']), tuple(np.round(P['tint'], 4).tolist()) if S.M.list[P['mat']]['cls'] == 'glow' else None), []).append(P)
+    lm = int(P['uv2'][:, 0].max() >= 0) * (1 if todo is None or pi in todo else 2); B.setdefault((zone(P), tagname(P['tags']), P['mat'], lm, P['ro'] > 0, ajar(P['grp']), tuple(np.round(P['tint'], 4).tolist()) if S.M.list[P['mat']]['cls'] == 'glow' else None), []).append(P)
 for (z, tg, m, lm, ro, aj, gl), P in B.items():
     ob = bpy.data.objects.new(f"{z} · {S.M.list[m].get('surf') or S.M.list[m]['cls']}", mesh('m', P, np.concatenate([q['uv2'] for q in P]))); ob.data.materials.append(bmat(m, gl)); coll(z).objects.link(ob); ob['tag'] = tg; ob['lm'] = int(lm); ob['street'] = int(z == 'Outside'); ob['ajar'] = int(aj)
     if S.M.list[m]['cls'] in ('glass', 'basic') or ro: ob.visible_shadow = ob.visible_diffuse = False

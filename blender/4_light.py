@@ -1,6 +1,6 @@
 """Step 4: Cycles works out the light on every wall, floor, ceiling and cabinet, in four separate layers (lamps, sky, midday sun, evening sun) and three furniture settings.
    blender -b work/hometec.blend -P 4_light.py -- [samples] [settings, e.g. 012] [layers, e.g. 0123]"""
-import bpy, sys, os, time, pickle, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import cyclesgpu as gpu
+import bpy, sys, os, time, pickle, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import cyclesgpu as gpu, keep
 WORK = os.path.dirname(bpy.data.filepath); a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; SPP = int(a[0]) if a else 192; VAR = a[1] if len(a) > 1 else '012'; LAY = a[2] if len(a) > 2 else '0123'
 sc = bpy.context.scene; gpu.on(sc, SPP); W, H = sc['LW'], sc['LH']; t0 = time.time()
 img = bpy.data.images.new('light', W, H, float_buffer=True, alpha=True); img.colorspace_settings.name = 'Non-Color'
@@ -32,4 +32,5 @@ for v in VAR:
             if t in hidden[v]: continue
             bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
             bpy.ops.object.bake(type='DIFFUSE', pass_filter={'INDIRECT'} if l >= 2 else {'DIRECT', 'INDIRECT'}, margin=0, use_clear=first, target='IMAGE_TEXTURES'); first = False
-        px = np.empty(W * H * 4, np.float32); img.pixels.foreach_get(px); np.save(f'{WORK}/lm_{v}{l}.npy', px.reshape(H, W, 4)[::-1].astype(np.float16)); print(f'setting {v} layer {l} done {time.time() - t0:.0f}s  mean {px.reshape(-1, 4)[:, :3].mean():.4f}', flush=True)
+        px = np.empty(W * H * 4, np.float32); img.pixels.foreach_get(px); q = px.reshape(H, W, 4)[::-1].astype(np.float16); np.save(f'{WORK}/lm_{v}{l}.npy', keep.paste(WORK, f'lm_{v}{l}.npy', q.copy()) if keep.ONLY else q); print(f'setting {v} layer {l} done {time.time() - t0:.0f}s  mean {px.reshape(-1, 4)[:, :3].mean():.4f}', flush=True)
+if VAR[-1] == '2' and LAY[-1] == '3': import shutil; shutil.copy(WORK + '/scene.pkl', WORK + '/scene_lit.pkl')   # all light belongs to this scene now, see keep.py
