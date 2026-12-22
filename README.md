@@ -12,7 +12,8 @@ Interactive first-floor 3D walkthrough for the **Habitat for Humanity of Metro L
   - `radiance.js`: the baked light and reflections: mixes the layers in `light.js` for the chosen time of day and applies them to every surface, one reflection probe per room, soft sun shadows
   - `light.js`: the baked light itself, written by `tools/bake.mjs`. Don't edit it by hand
   - `render.js`: renderer, sky, mirrored floors, light shafts, ambient occlusion, bloom, exposure and tone mapping
-  - `shell.js`: site, facade, walls, doors, stairs, lift, ceilings and signs
+  - `alley.js`: Columbia Street, the parking lot, neighbouring buildings, cars, poles and trees outside
+  - `shell.js`: facade, walls, doors, stairs, lift, ceilings and signs
   - `furniture.js`: shared furniture, tools and plants
   - `public.js`, `offices.js`, `kitchen.js`, `workshop.js`, `storage.js`, `room102.js`, `room104.js`, `room105.js`: the rooms
   - `steam.js`: Steam Controller support (direct WebHID link, and button order for the Linux driver)

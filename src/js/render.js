@@ -42,7 +42,7 @@ HT.createStage = ({ THREE, canvas }) => {
   [[26.88, 8.6, 15.8, 0xeaf4ff, 0.7, 26], [58.98, 10.6, 13, 0xeaf4ff, 0.8, 34], [90.9, 8.4, 15.9, 0xeaf4ff, 0.75, 30], [42, 7.9, 33, 0xffeed6, 0.62, 40], [72, 7.9, 33, 0xffeed6, 0.62, 40], [103, 8, 26, 0xffeed6, 0.5, 34], [48, 8, 55, 0xfff1dd, 0.62, 34], [88, 8, 55, 0xfff1dd, 0.66, 38], [12, 8, 36, 0xfff1dd, 0.62, 38], [-4, 8, 21, 0xffeed6, 0.55, 26]]
     .forEach(([x, y, z, c, i, d]) => { const p = new THREE.PointLight(lin(c), i, d, 1.5); p.position.set(x, y, z); scene.add(p); }); }
   // two lamps that only matter after dark: over the sign and over the front door
-  const porch = rad ? [[119.5, 7.6, 24.9, 0xffd9a8, 16], [118.6, 6.2, 15.5, 0xffe2bd, 13]].map(([x, y, z, c, d]) => { const p = new THREE.PointLight(lin(c), 0, d, 1.6); p.position.set(x, y, z); scene.add(p); return p; }) : [];
+  const porch = rad ? [[119.5, 7.6, 23.6, 0xffd9a8, 16], [118.6, 5.9, 15.5, 0xffe2bd, 13]].map(([x, y, z, c, d]) => { const p = new THREE.PointLight(lin(c), 0, d, 1.6); p.position.set(x, y, z); scene.add(p); return p; }) : [];
 
   // ---------- post ----------
   const wantPost = gl2 && !touch && !/[?&]post=0/.test(location.search); let post = null;

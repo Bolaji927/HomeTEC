@@ -154,8 +154,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     for (let a = 0; a < 12; a++) {
       const px = x + Math.cos(a / 12 * 6.283) * RAD, pz = z + Math.sin(a / 12 * 6.283) * RAD;
       const cx = Math.floor((px - G.x0) * CP), cz = Math.floor((pz - G.y0) * CP);
-      if (cx < 0 || cz < 0 || cx >= CW || cz >= CH) continue;
-      if (coll[cz * CW + cx] || coll2[cz * CW + cx]) return true;
+      if (cx >= 0 && cz >= 0 && cx < CW && cz < CH && (coll[cz * CW + cx] || coll2[cz * CW + cx])) return true;
       for (let k = 0; k < dyn.length; k++) { const r = dyn[k]; if (r.active && px >= r.x0 && px <= r.x1 && pz >= r.z0 && pz <= r.z1) return true; }
     }
     return false;
@@ -580,7 +579,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     if (mode === 'walk' && tour.on) endTour();
     mode = mode === 'walk' ? 'orbit' : 'walk';
     modeBtn.textContent = mode === 'walk' ? 'Overview' : 'Walk inside';
-    ceilGroup.visible = mode === 'walk'; labels.hidden = mode === 'walk' || labelsOff;
+    ceilGroup.visible = C.street.visible = mode === 'walk'; labels.hidden = mode === 'walk' || labelsOff;
     document.body.classList.toggle('orbiting', mode === 'orbit');
     if (mode === 'orbit' && !orbit.seen) { orbit.seen = true; orbit.dist = Math.min(260, 84 * Math.max(1, 1.6 / (innerWidth / innerHeight))); }   // frame the whole building on first open
     if (mode === 'orbit' && document.pointerLockElement) document.exitPointerLock();
@@ -611,11 +610,11 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
       if (!o.isMesh) return; before++;
       const m = o.material; if (!m || m.transparent || !o.visible || o.renderOrder > 0) return;
       let top = root, p = o, bad = false, tg = '';
-      while (p && p !== root) { if (protect.has(p) || p.visible === false) { bad = true; break; } if (p === ceilGroup) top = ceilGroup; if (p.userData.tags) tg = p.userData.tags.join('+'); p = p.parent; }
+      while (p && p !== root) { if (protect.has(p) || p.visible === false) { bad = true; break; } if (p === ceilGroup || p === C.street) top = p; if (p.userData.tags) tg = p.userData.tags.join('+'); p = p.parent; }
       if (bad || !p) return;
       const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
       c.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld);
-      const key = [tg, m.uuid, top === ceilGroup, Math.floor(c.x / CH), Math.floor(c.z / CH), c.y > 7.5 && top !== ceilGroup].join('|');
+      const key = [tg, m.uuid, top.uuid, Math.floor(c.x / CH), Math.floor(c.z / CH), c.y > 7.5 && top !== ceilGroup].join('|');
       if (!buckets.has(key)) buckets.set(key, { m, top, tg, list: [] }); buckets.get(key).list.push(o);
     });
     const used = new Set(); let after = 0;

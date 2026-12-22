@@ -1,4 +1,4 @@
-/* The building: floors, entry well, walls, brick and board facade, doors, glazing, ceilings, skylights, landscape and wayfinding. */
+/* The building: floors, entry well, walls, painted brick facade, doors, glazing, ceilings, skylights and wayfinding. The street outside is in alley.js. */
 window.HT = window.HT || {};
 HT.buildShell = C => {
   const { THREE, P, K, root, stage, G, CEIL, DECK, DOOR_H, markRect, markSeg, markInto, coll, dyn, roomAt } = C;
@@ -11,23 +11,7 @@ HT.buildShell = C => {
   const solid = (x0, z0, x1, z1, y0, y1, m = paint, r = 0, par = root) => { const w = Math.abs(x1 - x0), h = y1 - y0, d = Math.abs(z1 - z0), c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]; const o = new THREE.Mesh(rbox(w, h, d, r, c), m); o.position.set(...c); par.add(o); return o; };
 
   // ================================================== site ==================================================
-  const outside = (c, o) => { const m = mat(c, o).clone(); m.envMap = stage.outdoorEnv; return m; };
-  const grass = outside(0x7f8a68, { tex: 'grass', n: 0.6, roughness: 1 }), walk = outside(0xd3cec4, { tex: 'concrete', roughness: 0.92 }), tar = outside(0x6a6c70, { tex: 'asphalt', roughness: 0.95 }), stripe = outside(0xeeeae0, { roughness: 0.9 }), kerb = outside(0xbdb8ae, { tex: 'concrete', roughness: 0.95 });
-  const ground = flat(rect(-420, -400, 520, 460), -3.09, grass);
-  const slabY = -3.0, pave = (x0, z0, x1, z1, y = slabY, m = walk) => solid(x0, z0, x1, z1, y - 0.3, y, m, 0.02);
-  pave(-18, -6, 115.3, -0.1); pave(-6, 67, 121, 73); pave(-18, 31, -0.5, 73); pave(-18, -0.1, -11.4, 31); pave(115.2, -6, 142, 73); pave(142, -30, 142.6, 95, -2.88, kerb);
-  solid(142.6, -30, 184, 95, -3.4, -3.03, tar); pave(184, -30, 184.6, 95, -2.88, kerb); solid(200, -260, 226, 330, -3.4, -3.04, tar); for (let z = -250; z < 320; z += 16) solid(212.8, z, 213.2, z + 8, -3.05, -3.03, stripe);
-  for (let i = 0; i <= 11; i++) { const z = -18 + i * 9.6; solid(143.4, z, 160, z + 0.34, -3.04, -3.015, stripe); solid(167, z, 183.4, z + 0.34, -3.04, -3.015, stripe); }
-  // leafy canopies: thousands of folded leaves whose normals follow the clump, so crowns shade softly
-  const foliage = (clumps, leaf, seed = 1) => { let s = seed * 7919 + 13; const q = () => (s = s * 16807 % 2147483647) / 2147483647; const pos = [], nor = [], uv = [], idx = [];
-    clumps.forEach(([cx, cy, cz, r, n]) => { for (let i = 0; i < n; i++) { const t = q() * 6.283, u = q() * 2 - 1, k = Math.sqrt(1 - u * u), rr = r * Math.pow(q(), 0.36), d = [Math.cos(t) * k, u * 0.82, Math.sin(t) * k], c = [cx + d[0] * rr, cy + d[1] * rr, cz + d[2] * rr], L = leaf * (0.7 + q() * 0.6);
-      const a = new THREE.Vector3(q() - 0.5, q() * 0.8 - 0.5, q() - 0.5).normalize(), b = new THREE.Vector3(d[0], d[1] + 0.3, d[2]).cross(a).normalize(), up = a.clone().cross(b), o = pos.length / 3; [[0, 0, 0], [0.45, 0.32, 0.09], [0.45, 0, -0.03], [0.45, -0.32, 0.09], [1, 0, -0.1]].forEach(([x, y, z]) => { const p = a.clone().multiplyScalar(x * L).addScaledVector(b, y * L).addScaledVector(up, z * L); pos.push(c[0] + p.x, c[1] + p.y, c[2] + p.z); const n_ = new THREE.Vector3(d[0], d[1] + 0.25, d[2]).multiplyScalar(0.8).addScaledVector(up, up.dot(new THREE.Vector3(...d)) > 0 ? 0.4 : -0.4).normalize(); nor.push(n_.x, n_.y, n_.z); uv.push(x, y); }); idx.push(o, o + 1, o + 2, o + 1, o + 4, o + 2, o, o + 2, o + 3, o + 2, o + 4, o + 3); } });
-    return K.geom(pos, nor, uv, idx); };
-  C.foliage = foliage;
-  const outLeaf = [0x5f8f3c, 0x4b7f39, 0x86a544].map(c => outside(c, { side: THREE.DoubleSide, roughness: 0.8 })), outBark = outside(0x75604d, { tex: 'fur', roughness: 0.95 });
-  const tree = v => A => { const H = [15, 19, 13][v], q = [[0, 0, 0], [0.2, H * 0.3, 0.1], [-0.1, H * 0.62, 0.2]]; A.tube(q, 0.55, outBark, { r1: 0.26, seg: 9, bend: 2 }); const cl = [[0, H * 0.82, 0, H * 0.22, 420]]; for (let i = 0; i < 6; i++) { const a = i * 1.05 + v, r = H * (0.17 + (i % 3) * 0.035), y = H * (0.56 + (i % 4) * 0.085), e = [Math.cos(a) * r, y, Math.sin(a) * r]; A.tube([[0, H * 0.34 + i * 0.35, 0.1], [e[0] * 0.5, y - 1.6, e[2] * 0.5], e], 0.2, outBark, { r1: 0.06, seg: 6, bend: 1 }); cl.push([...e, H * 0.165, 300]); } A.add(foliage(cl, 0.85, v + 2), outLeaf[v]); };
-  [[128, -14, 0], [122, 84, 1], [150, 106, 0], [163, 34, 2], [163, 72, 2], [163, -8, 2], [194, 10, 1], [193, 48, 0], [195, 80, 1], [-30, 10, 1], [-28, 48, 0], [20, -22, 0], [62, -26, 1], [98, -20, 2], [14, 92, 1], [56, 96, 0], [92, 92, 2], [238, -20, 1], [240, 40, 0], [236, 96, 1], [-40, 88, 1], [238, 150, 0], [160, 150, 1], [150, -60, 0], [190, -50, 1]].forEach(([x, z, v], i) => { const t = stamp('tree' + v, x, -3.05, z, i * 1.7, tree(v)); t.scale.setScalar(0.85 + (i * 37 % 10) / 28); });
-  [[163, 34], [163, 72], [163, -8]].forEach(([x, z]) => { solid(x - 3.6, z - 5, x + 3.6, z + 5, -3.2, -2.85, kerb, 0.05); solid(x - 3.2, z - 4.6, x + 3.2, z + 4.6, -2.95, -2.8, grass); });
+  const O = HT.buildAlley(C), { outside, stone } = O, ground = C.ground, foliage = C.foliage;
 
   // ================================================== floors ==================================================
   // sunken entry: the lobby floor sits 3 ft above grade; the entry well drops to the sidewalk
@@ -90,33 +74,32 @@ HT.buildShell = C => {
 
   // diagonal exterior wall of the kitchen
   const D = P.diag, I0 = D.inner[0], I1 = D.inner[1], O0 = D.outer[0], dl = Math.hypot(I1[0] - I0[0], I1[1] - I0[1]), dv = [(I1[0] - I0[0]) / dl, (I1[1] - I0[1]) / dl]; let nv = [dv[1], -dv[0]]; const th = (O0[0] - I0[0]) * nv[0] + (O0[1] - I0[1]) * nv[1]; if (th < 0) nv = [-nv[0], -nv[1]]; const T = Math.abs(th) + 0.05;
-  const brick = outside(0xd6cdc4, { tex: 'brick', roughness: 0.92 }), stone = outside(0xd8d1c4, { tex: 'concrete', n: 0.4, roughness: 0.9 }), board = outside(0x24425f, { tex: 'paint', n: 0.5, roughness: 0.62 }), coping = outside(0x25292d, { roughness: 0.4, metalness: 0.6 });
+  const brick = O.navy, coping = outside(0x25292d, { roughness: 0.4, metalness: 0.6 });
   { const F = at(I0[0], 0, I0[1], Math.atan2(-dv[1], dv[0])), s = Math.sign(nv[0] * -dv[1] + nv[1] * dv[0]) || 1, z = d => s * d, pj = p => (p[0] - I0[0]) * dv[0] + (p[1] - I0[1]) * dv[1];   // local x along the wall, z toward outside
     const W = D.wins.map(w => [pj(w[0]), pj(w[1])].sort((a, b) => a - b)).sort((a, b) => a[0] - b[0]); let c = -1.6; const bx = (a, b, d0, d1, y0, y1, m, r = 0) => F.b(a, y0, Math.min(z(d0), z(d1)), b, y1, Math.max(z(d0), z(d1)), m, r);
-    const full = (a, b) => { bx(a, b, 0, T, 0, DECK, paint); bx(a, b, -0.045, 0, 0, 0.36, baseM, 0.014); clad(a, b, -3, DECK); }, clad = (a, b, y0, y1) => { if (y0 < 8.2) { const o = bx(a, b, T, T + 0.12, y0, Math.min(8.2, y1), brick); } if (y1 > 8.2) bx(a, b, T, T + 0.09, Math.max(8.2, y0), y1, board); };
+    const full = (a, b) => { bx(a, b, 0, T, 0, DECK, paint); bx(a, b, -0.045, 0, 0, 0.36, baseM, 0.014); clad(a, b, -3, DECK); }, clad = (a, b, y0, y1) => bx(a, b, T, T + 0.12, y0, y1, brick);
     W.forEach(([a, b]) => { full(c, a); bx(a, b, 0, T, 0, 3, paint); bx(a, b, 0, T, 7, DECK, paint); clad(a, b, -3, 3); clad(a, b, 7, DECK); bx(a, b, -0.045, 0, 0, 0.36, baseM, 0.014);
       bx(a, b, T * 0.5 - 0.02, T * 0.5 + 0.02, 3, 7, M.glass); const fr = (p, q, y0, y1) => bx(p, q, T * 0.5 - 0.12, T * 0.5 + 0.12, y0, y1, M.bronze, 0.02); fr(a, a + 0.14, 3, 7); fr(b - 0.14, b, 3, 7); fr(a, b, 3, 3.14); fr(a, b, 6.86, 7); fr((a + b) / 2 - 0.06, (a + b) / 2 + 0.06, 3, 7); bx(a - 0.1, b + 0.1, -0.2, 0.3, 2.9, 3.0, M.oak, 0.02); bx(a - 0.1, b + 0.1, T - 0.1, T + 0.3, 2.86, 2.98, stone, 0.02); c = b; }); full(c, dl + 0.2); }
   { const p = (pts, y0, y1, m) => { const g = extr(pts.map(q => [q[0], -q[1]]), y1 - y0); g.rotateX(-HP); const o = new THREE.Mesh(g, m); o.position.y = y0; root.add(o); }; p([[-11.516, 19.375], [-9.5, 19.375], [-11.516, 18.467]], 0, DECK, paint); }
 
-  // brick and board facade over the exterior walls: [axis, face, direction, from, to, openings [a0, a1, y0, y1]]
-  const facade = (ax, f, s, a0, a1, holes) => { const pn = (p, q, y0, y1, t, m, r) => { if (q - p < 0.01 || y1 - y0 < 0.01) return; const n0 = Math.min(f, f + s * t), n1 = Math.max(f, f + s * t); ax === 'z' ? solid(n0, p, n1, q, y0, y1, m, r) : solid(p, n0, q, n1, y0, y1, m, r); };
-    const cut = (y0, y1, t, m) => { const hs = holes.filter(h => h[2] < y1 && h[3] > y0).sort((p, q) => p[0] - q[0]); let c = a0; hs.forEach(h => { pn(c, h[0], y0, y1, t, m); pn(h[0], h[1], y0, Math.max(y0, h[2]), t, m); pn(h[0], h[1], Math.min(y1, h[3]), y1, t, m); c = h[1]; }); pn(c, a1, y0, y1, t, m); };
-    cut(-3.05, -2.3, 0.2, stone); cut(-2.3, 8.2, 0.13, brick); pn(a0, a1, 8.2, 8.5, 0.22, stone, 0.03); pn(a0, a1, 8.5, DECK, 0.07, board); for (let a = a0 + 0.6; a < a1; a += 1.33) pn(a - 0.07, a + 0.07, 8.5, DECK, 0.13, board, 0.012); pn(a0 - 0.1, a1 + 0.1, DECK, DECK + 0.32, 0.26, coping, 0.03); const n0 = Math.min(f - s * 0.9, f + s * 0.26); ax === 'z' ? solid(n0, a0, n0 + 1.16, a1, DECK + 0.26, DECK + 0.34, coping) : solid(a0, n0, a1, n0 + 1.16, DECK + 0.26, DECK + 0.34, coping);
-    holes.forEach(([p, q, y0, y1, k]) => { if (k === 'door') return; pn(p - 0.1, q + 0.1, y0 - 0.22, y0, 0.32, stone, 0.03); pn(p - 0.25, q + 0.25, y1, y1 + 0.2, 0.2, stone, 0.02); }); };
+  // painted brick over the exterior walls: [axis, face, direction, from, to, openings [a0, a1, y0, y1], surface]
+  const facade = (ax, f, s, a0, a1, holes, skinM = brick) => { const pn = (p, q, y0, y1, t, m, r) => { if (q - p < 0.01 || y1 - y0 < 0.01) return; const n0 = Math.min(f, f + s * t), n1 = Math.max(f, f + s * t); ax === 'z' ? solid(n0, p, n1, q, y0, y1, m, r) : solid(p, n0, q, n1, y0, y1, m, r); };
+    let c = a0; holes.slice().sort((p, q) => p[0] - q[0]).forEach(h => { pn(c, h[0], -3.05, DECK, 0.13, skinM); pn(h[0], h[1], -3.05, h[2], 0.13, skinM); pn(h[0], h[1], h[3], DECK, 0.13, skinM); c = h[1]; if (h[4] !== 'door') pn(h[0] - 0.15, h[1] + 0.15, h[2] - 0.42, h[2], 0.42, O.rust, 0.03); }); pn(c, a1, -3.05, DECK, 0.13, skinM);
+    pn(a0 - 0.1, a1 + 0.1, DECK, DECK + 0.32, 0.26, O.tan, 0.03); const n0 = Math.min(f - s * 0.9, f + s * 0.26); ax === 'z' ? solid(n0, a0, n0 + 1.16, a1, DECK + 0.26, DECK + 0.34, O.tan) : solid(a0, n0, a1, n0 + 1.16, DECK + 0.26, DECK + 0.34, O.tan); };
   facade('z', 115.375, 1, -0.13, 67.1, [[3.787, 12.24, 0, 8], [13.827, 17.147, -3.05, 4, 'door'], [31.387, 43.8, 0, 8]]);
-  facade('x', 0, -1, 0, 115.5, []); facade('x', 67, 1, -0.5, 115.5, [[25.375, 29.375, -0.1, 7, 'door']]); facade('z', -0.5, -1, 31, 67, [[48.44, 51.44, -0.1, 7, 'door']]); facade('z', -11.516, -1, 18.4, 31, []); facade('x', 31, 1, -11.6, -0.5, []);
+  facade('x', 0, -1, 0, 115.5, [], O.block); facade('x', 67, 1, -0.5, 115.5, [[25.375, 29.375, -0.1, 7, 'door']]); facade('z', -0.5, -1, 31, 67, [[48.44, 51.44, -0.1, 7, 'door']]); facade('z', -11.516, -1, 18.4, 31, []); facade('x', 31, 1, -11.6, -0.5, []);
+  { // box gutter with its seams, downspouts and barn lamps; the old red brick shows where the block side wall meets the front
+    const X = 115.505; solid(X, -0.2, X + 0.62, 67.2, DECK - 0.62, DECK + 0.36, O.tan, 0.05); for (let z = 6; z < 66; z += 8.6) solid(X + 0.6, z, X + 0.645, z + 0.12, DECK - 0.6, DECK + 0.34, O.tan, 0.01); [0.35, 29.35, 30.3].forEach(z => C.spout(X, z, DECK - 0.55)); C.barnLamp(X, 6.6, 45.3); C.barnLamp(X, 6.3, 15.49);
+    for (let i = 0; i < 22; i++) { const w = i & 1 ? 1.35 : 0.85; solid(X - w, -0.17, X - 0.005, -0.1, -3 + i * 0.667, -3 + (i + 1) * 0.667, O.brick); }
+    R.plane(X + 0.075, 4.62, 15.49, 2.5, 0.5, print(640, 128, (g, W, H) => { g.fillStyle = '#fbfaf5'; g.fillRect(0, 0, W, H); g.strokeStyle = '#1f3f7a'; g.lineWidth = 7; g.strokeRect(6, 6, W - 12, H - 12); g.fillStyle = '#1f3f7a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 84px ${FF}`; g.fillText('ENTRANCE', W / 2, H / 2 + 5, W - 50); }, { glow: 0, rough: 0.6 }), HP); R.b(X, 4.35, 14.22, X + 0.07, 4.89, 16.76, M.white, 0.01);
+    // ivy on the block wall
+    const iv = []; for (let i = 0; i < 34; i++) { const t = i / 34, x = 112.6 - t * 34 + Math.sin(i * 5.1) * 1.3, top = 12.4 - (i * 53 % 17) * 0.24; for (let y = top; y > top - 2 - (i * 29 % 11); y -= 1.7) iv.push([x + Math.sin(y * 1.9 + i) * 0.7, y, -0.2, 1.35, 70, 1, 1, 0.24]); } root.add(new THREE.Mesh(foliage(iv, 0.52, 21), outside(0x5b8a3a, { side: THREE.DoubleSide, roughness: 0.75 }))); }
   // exterior landings for the two side exits
   [[24.6, 67.1, 30.2, 71], [-5, 47.6, -0.5, 52.3]].forEach(([x0, z0, x1, z1]) => solid(x0, z0, x1, z1, -3, -0.02, stone, 0.03)); rail([[24.8, -0.02, 67.3], [24.8, 3.4, 67.3], [24.8, 3.4, 70.8], [30.0, 3.4, 70.8], [30.0, 3.4, 67.3], [30.0, -0.02, 67.3]], M.blackMetal); [1.2, 2.3].forEach(y => rail([[24.8, y, 67.3], [24.8, y, 70.8], [30.0, y, 70.8], [30.0, y, 67.3]], M.blackMetal, 0.03));
   [[PIT.z0, 13.82], [17.14, PIT.z1]].forEach(([z0, z1]) => solid(113.78, z0, 115.271, z1, -3, 0)); solid(113.78, 13.827, 115.271, 17.147, 4, DECK);
 
-  // planters, benches, bike rack and bollard lights along the walk
-  const shrub = v => A => { const c = []; for (let i = 0; i < 5; i++) c.push([Math.cos(i * 1.3 + v) * 0.55, 0.65 + (i % 3) * 0.2, Math.sin(i * 1.3 + v) * 0.5, 0.62, 130]); A.add(foliage(c, 0.3, 40 + v), outLeaf[v]); };
-  const planter = (x0, z0, x1, z1) => { solid(x0, z0, x1, z1, -3, -1.55, stone, 0.05); solid(x0 + 0.15, z0 + 0.15, x1 - 0.15, z1 - 0.15, -1.6, -1.52, M.soil); for (let z = z0 + 0.9; z < z1 - 0.4; z += 1.45) stamp('shrub' + (Math.round(z) % 3), (x0 + x1) / 2, -1.7, z, z * 2, shrub(Math.round(z) % 3)); markInto(coll, x0, z0, Math.min(x1, 117.9), z1); };
-  planter(115.9, 20.2, 118.2, 30.6); planter(115.9, 45, 118.2, 60); planter(115.9, -0.2, 118.2, 11.6);
-  const bench = A => { [-2.2, 2.2].forEach(z => A.tube([[-0.7, 0, z], [-0.7, 1.35, z], [0.7, 1.35, z], [0.7, 0, z]], 0.07, M.blackMetal, { bend: 0.25 })); for (let i = 0; i < 6; i++) A.b(-0.78 + i * 0.27, 1.4, -2.9, -0.55 + i * 0.27, 1.55, 2.9, M.cedar, 0.03); };
-  stamp('bench', 120.4, -3, 25.4, 0, bench); stamp('bench', 120.4, -3, 52.5, 0, bench);
-  for (let i = 0; i < 4; i++) R.tube([[123 + i * 1.6, -3, 0.4], [123 + i * 1.6, -0.2, 0.4], [123 + i * 1.6, -0.2, 2.9], [123 + i * 1.6, -3, 2.9]], 0.08, M.blackMetal, { bend: 1.2, seg: 12 });
-  [6, 11.2, 21, 32, 46, 60].forEach(z => { R.cy(139.8, -3, z, 0.24, 2.6, M.blackMetal, 20); R.cy(139.8, -0.42, z, 0.2, 0.22, M.glow, 20); R.cy(139.8, -0.2, z, 0.26, 0.09, M.blackMetal, 20); });
+  const shrubLeaf = [0x5f8f3c, 0x4b7f39, 0x86a544].map(c => outside(c, { side: THREE.DoubleSide, roughness: 0.8 }));
+  const shrub = v => A => { const c = []; for (let i = 0; i < 5; i++) c.push([Math.cos(i * 1.3 + v) * 0.55, 0.65 + (i % 3) * 0.2, Math.sin(i * 1.3 + v) * 0.5, 0.62, 130]); A.add(foliage(c, 0.3, 40 + v), shrubLeaf[v]); };
 
   // ================================================== doors ==================================================
   const restDoors = [], genDoors = [], swingDoors = []; const vert = g => { const u = g.attributes.uv.array; for (let i = 0; i < u.length; i += 2) { const t = u[i]; u[i] = u[i + 1]; u[i + 1] = t; } return g; };
@@ -162,7 +145,7 @@ HT.buildShell = C => {
 
   // exterior sign: Habitat for Humanity of Metro Louisville artwork beside Home TEC, on a lit aluminium cabinet
   { const cw = 1600, ch = 520, li = new Image(); let ok = false; const sm = print(cw, ch, g => { g.fillStyle = '#fdfcf8'; g.fillRect(0, 0, cw, ch); g.strokeStyle = '#1f3f63'; g.lineWidth = 12; g.strokeRect(18, 18, cw - 36, ch - 36); const lh = 380, lw = lh * 1000 / 405; if (ok) g.drawImage(li, 50, (ch - lh) / 2, lw, lh); const tx = 50 + lw + 60; g.fillStyle = '#1f3f63'; g.fillRect(tx, 80, 8, ch - 160); g.textAlign = 'center'; g.textBaseline = 'middle'; let sz = 190; const mw = cw - 50 - (tx + 50); do { g.font = `800 ${sz}px ${FF}`; sz -= 4; } while (g.measureText('Home').width > mw); const cx = tx + 50 + mw / 2; g.fillText('Home', cx, ch / 2 - sz * 0.42); g.fillStyle = '#e85d04'; g.fillText('TEC', cx, ch / 2 + sz * 0.5); }, { glow: 0.3, rough: 0.82 }); li.onload = () => { ok = true; sm.userData.redraw(); C.wake(); }; li.src = window.HT_LOGO;
-    const W = 11, H = W * ch / cw, zc = 24.9, yc = 5.6, X = 115.51; R.b(X, yc - H / 2 - 0.12, zc - W / 2 - 0.12, X + 0.36, yc + H / 2 + 0.12, zc + W / 2 + 0.12, coping, 0.05); R.plane(X + 0.367, yc, zc, W, H, sm, HP); [-3.6, 0, 3.6].forEach(o => { R.tube([[X, yc + H / 2 + 0.42, zc + o], [X + 1.35, yc + H / 2 + 0.78, zc + o], [X + 1.55, yc + H / 2 + 0.45, zc + o]], 0.035, M.blackMetal, { bend: 0.4 }); R.lathe(X + 1.58, yc + H / 2 + 0.16, zc + o, [[0.3, 0], [0.27, 0.04], [0.12, 0.22], [0.05, 0.32], [0, 0.33]], M.blackMetal, 22, 1); R.ball(X + 1.58, yc + H / 2 + 0.23, zc + o, 0.09, M.glow, 12); }); }
+    const W = 9.6, H = W * ch / cw, zc = 23.6, yc = 5.6, X = 115.51; R.b(X, yc - H / 2 - 0.12, zc - W / 2 - 0.12, X + 0.36, yc + H / 2 + 0.12, zc + W / 2 + 0.12, coping, 0.05); R.plane(X + 0.367, yc, zc, W, H, sm, HP); [-3.2, 0, 3.2].forEach(o => { R.tube([[X, yc + H / 2 + 0.42, zc + o], [X + 1.35, yc + H / 2 + 0.78, zc + o], [X + 1.55, yc + H / 2 + 0.45, zc + o]], 0.035, M.blackMetal, { bend: 0.4 }); R.lathe(X + 1.58, yc + H / 2 + 0.16, zc + o, [[0.3, 0], [0.27, 0.04], [0.12, 0.22], [0.05, 0.32], [0, 0.33]], M.blackMetal, 22, 1); R.ball(X + 1.58, yc + H / 2 + 0.23, zc + o, 0.09, M.glow, 12); }); }
 
   // ================================================== finishes ==================================================
   // accent panels: [axis, face, direction, from, to, y0, y1, material]
