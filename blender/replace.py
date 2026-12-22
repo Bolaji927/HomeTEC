@@ -61,7 +61,7 @@ def extras(drop, wall):
     # a plant in the middle of the long meeting table, sprays on nothing else: the rooms stay as planned
     on('leafy3', 40.5, 4, 56, .6, 1.0, free=True)
     # fire alarm pulls by the workshop door
-    for x, y, z, dx, dz in ((81.3, 3.9, 42, 0, 1),):
+    for x, y, z, dx, dz in ((86.35, 4.0, 42, 0, 1),):
         q = wall(x, y, z, dx, dz)
         if q is not None: put('alarm', T(q[0] - dx * .045, y, q[2] - dz * .045, math.atan2(-dx, -dz)))
     return o

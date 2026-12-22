@@ -24,8 +24,9 @@ def add(p, t, m, tint, me, tg):
     mt = M[m]
     if mt['cls'] in ('glass', 'basic') or mt.get('cut'): return
     q = p[t]; V.append(q.reshape(-1, 9).astype(np.float32)); I.append(np.full(len(t), matid(mt, tint, me, p.mean(0)) | (0x800000 if mt.get('two') else 0) | tg << 24, np.int32))
+APP = json.load(open(WORK + '/blueprint.json'))['app']; ajar = lambda g: bool(g) and g.split(':')[0] in ('gen', 'rest', 'swing') and APP[g.split(':')[0]][int(g.split(':')[1])]['open']
 for P in S['parts']:
-    if P['vis'] and P['ro'] == 0 and P['sp'] != 'slab' and P['grp'] != 'gate': add(P['p'], P['t'], P['mat'], P['tint'], P['me'], tag(P['tags']))
+    if P['vis'] and not ajar(P['grp']) and P['ro'] == 0 and P['sp'] != 'slab' and P['grp'] != 'gate': add(P['p'], P['t'], P['mat'], P['tint'], P['me'], tag(P['tags']))
 for q in S['placed']:
     for mi, tint, me, part in S['resolved'][q['key']]: p = part['p'] @ q['m'][:3, :3].T + q['m'][:3, 3]; t = part.get('lo', part['t']); add(p, t[:, ::-1] if np.linalg.det(q['m'][:3, :3]) < 0 else t, mi, tint, me, tag(q['tags']))
 por = []

@@ -110,5 +110,5 @@ HT.models.push(C => {
     // two open oak house-frame pendants float over the tables
     [[92, 6.5], [99, 6.5]].forEach(([x, z]) => { const H = CG.sub(x, 6.75, z), w = 1.25, d = 0.95, e = 0.85, r = 1.75, bar = (a, b) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B), o = H.add(K.rbox(0.1, L + 0.08, 0.1, 0.014), M.oak); o.position.copy(A).add(B).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); }; [-d, d].forEach(q => { bar([-w, 0, q], [w, 0, q]); bar([-w, 0, q], [-w, e, q]); bar([w, 0, q], [w, e, q]); bar([-w, e, q], [0, r, q]); bar([w, e, q], [0, r, q]); }); [[-w, 0], [w, 0], [-w, e], [w, e], [0, r]].forEach(([a, b]) => bar([a, b, -d], [a, b, d])); [-0.6, 0.6].forEach(q => H.cy(0, r, q, 0.012, 9 - 6.75 - r, M.blackMetal, 6)); H.cy(0, 0.92, 0, 0.014, r - 0.9, M.black, 6); H.ball(0, 0.72, 0, 0.27, mat(0xfff4e2, { emissive: 0xffdfae, emissiveIntensity: 1.7 }), 26); H.cy(0, 0.96, 0, 0.09, 0.1, M.brass, 16); }); }
    // extinguisher and wall clock
-  F.extinguisher(80.2, 45.25 - 0.5, PI); F.clock(58.0, 8.0, 44.75, PI, 0.5);
+  F.extinguisher(87.3, 45.25 - 0.5, PI); F.clock(58.0, 8.0, 44.75, PI, 0.5);
 });

@@ -94,7 +94,7 @@ const loadImg = b64 => new Promise(r => { const i = new Image(); i.onload = () =
 const imgData = img => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); return x.getImageData(0, 0, c.width, c.height); };
 
 
-const fail = msg => { const l = $('#loading'); l.hidden = false; l.textContent = msg; };
+const fail = msg => { const l = $('#loading'); l.hidden = false; l.classList.add('fail'); l.textContent = msg; };
 Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.openFiles()]).then(async ([fImg, cImg, rImg, files]) => {
   const G = P.grid;
   const floorD = imgData(fImg), roomD = imgData(rImg);
@@ -882,10 +882,10 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     // animate doors & keep rendering only while any door is still swinging
     restDoors.forEach(d => { const t = d.open ? 1.5 : 0; if (Math.abs(t - d.ang) > 0.002) { d.ang += (t - d.ang) * Math.min(1, dt * 6); d.pivot.rotation.y = d.ux * d.ang; active = true; } });
     genDoors.forEach(d => { const t = d.open ? 1 : 0; if (Math.abs(t - d.ang) > 0.002) { d.ang += (t - d.ang) * Math.min(1, dt * 6); d.pivot.rotation.y = d.thO * 0.985 * d.ang; active = true; } });
-    swingDoors.forEach(d => { const t = d.open ? 1.5 : 0; if (Math.abs(t - d.ang) > 0.002) { d.ang += (t - d.ang) * Math.min(1, dt * 6); d.pivot.rotation.y = (d.hingeLeft ? -1 : 1) * d.ang; active = true; } });
+    swingDoors.forEach(d => { const t = d.open ? 1.5 : 0; if (Math.abs(t - d.ang) > 0.002) { d.ang += (t - d.ang) * Math.min(1, dt * 6); d.pivot.rotation.y = d.base + (d.hingeLeft ? -1 : 1) * d.ang; active = true; } });
 
     stage.walking = mode === 'walk'; if (stage.eye(dt, mode !== 'walk')) active = true;
-    if (!active && renderedFrames > 2) return;
+    if ((!active || menuOpen) && renderedFrames > 2) return;   // the pictures cover the building while the menu is open
     renderedFrames++;
     // adaptive resolution: drop the render scale a notch if frames run slow, restore it when there is headroom
     { ema = ema * 0.92 + dt * 0.08; if (now - lastAdapt > 1500) { const full = Math.min(devicePixelRatio, 2);
@@ -898,8 +898,8 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     if (window.__stats) { window.__stats.drawCalls = stage.post ? stage.post.calls : renderer.info.render.calls; window.__stats.triangles = stage.post ? stage.post.tris : renderer.info.render.triangles; }
   }
   requestAnimationFrame(frame);
-  $('#loading').hidden = true;
+  $('#loading').hidden = true; document.body.classList.remove('opening'); HT.show.start();
   window.__ready = true;
-  window.__p = player; window.__stage = stage; window.__doors = genDoors;
+  window.__p = player; window.__stage = stage; window.__doors = genDoors; window.__allDoors = { gen: genDoors, rest: restDoors, swing: swingDoors };
 }).catch(e => { console.error(e); fail('Something went wrong while opening the building. Please reload the page, or try a recent version of Chrome, Edge or Firefox.'); });
 }

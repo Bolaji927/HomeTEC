@@ -73,7 +73,31 @@ body.touring #toast{display:none}
 .lab.mini{padding:1px 5px}.lab.mini b,.lab.mini span{display:none}.lab.mini::after{content:attr(data-no);font-weight:700}
 .lab span{color:#4a5157;font-size:11px}
 #toast{left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:9px 14px;font-weight:600;white-space:nowrap;z-index:4}
-#loading{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:#e9e7e2;font-weight:700}
+#loading{position:fixed;right:max(clamp(20px,4.2vw,56px),env(safe-area-inset-right,0px));top:max(clamp(20px,4.5vh,40px),env(safe-area-inset-top,0px));z-index:10;display:flex;align-items:center;gap:10px;padding:9px 15px 9px 12px;border-radius:99px;background:rgba(14,20,28,.62);color:#fff;font-size:13.5px;font-weight:600}
+#loading::before{content:'';width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.3);border-top-color:#ff8a3d;animation:turn .8s linear infinite}
+#loading.fail{inset:0;display:grid;place-items:center;padding:24px;border-radius:0;background:#e9e7e2;color:var(--ink);font-size:16px;font-weight:700;text-align:center}#loading.fail::before{display:none}
+@keyframes turn{to{transform:rotate(1turn)}}
+/* home screen pictures: rendered in Blender, one after another behind the menu */
+#show{position:fixed;inset:0;z-index:5;overflow:hidden;background:#0e141c;transition:opacity .5s ease,visibility .5s ease}
+body:not(.menu-open) #show{opacity:0;visibility:hidden;pointer-events:none}
+#show img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 50%;opacity:0;display:none;transition:opacity 1.1s ease;will-change:opacity,transform}
+#show img.near{display:block}
+#show img.on{display:block;opacity:1}
+#show img.go{animation:drift 7.5s linear both}#show img.go:nth-child(even){animation-name:driftBack}
+@keyframes drift{from{transform:scale(1.07) translateX(1.7%)}to{transform:scale(1.07) translateX(-1.7%)}}
+@keyframes driftBack{from{transform:scale(1.03) translateX(-.8%)}to{transform:scale(1.1) translateX(.8%)}}
+#showBar{position:fixed;z-index:7;right:max(clamp(20px,4.2vw,56px),env(safe-area-inset-right,0px));bottom:max(clamp(20px,4.5vh,48px),env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:flex-end;gap:8px;color:#fff;transition:opacity .35s ease,visibility .35s ease}
+body:not(.menu-open) #showBar{opacity:0;visibility:hidden;pointer-events:none}
+#showName{margin:0;padding:6px 12px;border-radius:8px;background:rgba(14,20,28,.55);font-size:14px;font-weight:600}
+#showDots{display:flex;align-items:center;padding:2px 6px;border-radius:99px;background:rgba(14,20,28,.55)}
+#showDots button{width:20px;height:28px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center}
+#showDots button i{width:7px;height:7px;border-radius:9px;background:rgba(255,255,255,.5);transition:width .3s ease,background .3s ease}
+#showDots button:hover i{background:#fff}#showDots button.on{width:32px}#showDots button.on i{width:22px;background:var(--accent)}
+#showDots #showPause{width:30px;color:#fff}#showPause svg{width:12px;height:12px;fill:currentColor}
+#showDots button:focus-visible{outline:2px solid #fff;outline-offset:-2px;border-radius:8px}
+body.opening #startMenu .sm-btn{opacity:.55;cursor:default}
+@media (max-width:760px),(max-height:430px){#showBar{display:none}}
+@media (prefers-reduced-motion:reduce){#show img,#show img.go{animation:none;transition:none}}
 /* On-screen mobile maneuver controls (shown on touch devices in walk mode) */
 #mCtrl{position:fixed;inset:0;z-index:3;pointer-events:none;display:none}
 body.touch-ui:not(.orbiting):not(.touring) #mCtrl{display:block}
@@ -131,10 +155,10 @@ body.touch-ui.touring #tag{display:none}
  #mapbox{width:185px;padding:6px}#map{height:100px}#mapbox small{display:none}
  #tag{padding:7px 10px}#room{font-size:13px}
 }
-/* Video-game-style transparent starting menu layered over the live 3D front entrance */
+/* Video-game-style transparent starting menu layered over the home screen pictures */
 #head,#acts,#tag,#mapbox,#cross{transition:opacity .35s ease}
 body.menu-open #head,body.menu-open #acts,body.menu-open #tag,body.menu-open #mapbox,body.menu-open #cross,body.menu-open #hint,body.menu-open #mCtrl,body.menu-open #doorCue,body.menu-open #toast{opacity:0!important;pointer-events:none!important}
-#startMenu{position:fixed;inset:0;z-index:6;display:flex;align-items:flex-end;justify-content:flex-start;padding:clamp(20px,4.5vh,48px) clamp(20px,4.2vw,56px);padding-left:max(clamp(20px,4.2vw,56px),env(safe-area-inset-left,0px));padding-bottom:max(clamp(20px,4.5vh,48px),env(safe-area-inset-bottom,0px));background:linear-gradient(to top,rgba(14,20,28,.72) 0%,rgba(14,20,28,.32) 25%,rgba(14,20,28,0) 50%),linear-gradient(to right,rgba(14,20,28,.40) 0%,rgba(14,20,28,.12) 34%,rgba(14,20,28,0) 58%);opacity:1;transition:opacity .35s ease,visibility .35s ease}
+#startMenu{position:fixed;inset:0;z-index:6;display:flex;align-items:flex-end;justify-content:flex-start;padding:clamp(20px,4.5vh,48px) clamp(20px,4.2vw,56px);padding-left:max(clamp(20px,4.2vw,56px),env(safe-area-inset-left,0px));padding-bottom:max(clamp(20px,4.5vh,48px),env(safe-area-inset-bottom,0px));background:linear-gradient(to top,rgba(14,20,28,.72) 0%,rgba(14,20,28,.32) 25%,rgba(14,20,28,0) 50%),linear-gradient(to right,rgba(14,20,28,.66) 0%,rgba(14,20,28,.42) 26%,rgba(14,20,28,0) 58%);opacity:1;transition:opacity .35s ease,visibility .35s ease}
 #startMenu.leaving{opacity:0;pointer-events:none;visibility:hidden}
 #startMenu .sm-panel{width:min(436px,calc(100vw - 40px));display:flex;flex-direction:column;gap:12px;transform:translateY(0);transition:transform .35s ease}
 #startMenu.leaving .sm-panel{transform:translateY(12px)}
@@ -174,9 +198,23 @@ body.menu-open #head,body.menu-open #acts,body.menu-open #tag,body.menu-open #ma
  #startMenu .sm-foot{font-size:10.5px}
 }
 </style>
-</head><body class="menu-open">
+</head><body class="menu-open opening">
+<div id="show">
+ <img src="data/home/street.avif" alt="Front entrance on Columbia Street" decoding="async" class="on">
+ <img src="data/home/window.avif" alt="Looking in at the Collaborative Room" decoding="async">
+ <img src="data/home/entry.avif" alt="Up the steps to the lobby" decoding="async">
+ <img src="data/home/kitchen.avif" alt="Kitchen 113, through the window" decoding="async">
+ <img src="data/home/lounge.avif" alt="Lobby lounge and coffee bar" decoding="async">
+ <img src="data/home/doors.avif" alt="Classroom 104, through the window" decoding="async">
+ <img src="data/home/alley.avif" alt="The building at night" decoding="async">
+ <img src="data/home/doors2.avif" alt="Classroom 104, doors and windows" decoding="async">
+ <img src="data/home/workshop.avif" alt="Workshop 103" decoding="async">
+ <img src="data/home/tables.avif" alt="Collaborative Room 101" decoding="async">
+ <img src="data/home/lobby.avif" alt="Lobby 100 in the evening sun" decoding="async">
+</div>
+<div id="showBar"><p id="showName">Front entrance on Columbia Street</p><div id="showDots"></div></div>
 <canvas id="scene"></canvas>
-<div id="loading">Building the 3D model…</div>
+<div id="loading" role="status">Opening the building…</div>
 <div id="startMenu" role="dialog" aria-modal="true" aria-labelledby="smTitle">
  <div class="sm-panel">
   <div class="sm-eyebrow">Habitat for Humanity · Sheet A101</div>
@@ -236,6 +274,7 @@ body.menu-open #head,body.menu-open #acts,body.menu-open #tag,body.menu-open #ma
 </div>
 
 <noscript><div style="position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#12365f;color:#fff;padding:24px;text-align:center;font:600 16px/1.5 system-ui,sans-serif">Please enable JavaScript and open this file in Chrome, Edge, Safari, or Firefox to view the 3D walkthrough.</div></noscript>
+<script src="js/show.js"></script>
 <script src="vendor/three.min.js"></script>
 <script src="js/plan.js"></script>
 <script src="js/radiance.js"></script>

@@ -1,7 +1,7 @@
 """Step 2: makes the 1024 px surfaces. Scanned materials come from Poly Haven (CC0); patterned ones (terrazzo, butcher block, tile...) are computed here.
 Each surface becomes  <name>_a.png (colour) and <name>_n.png (red/green = normal, blue = roughness).  Run with Blender's python."""
 import numpy as np, os, json, OpenImageIO as oiio
-HERE = os.path.dirname(os.path.abspath(__file__)); C = HERE + '/cache/tex/'; OUT = os.environ.get('WORK', HERE + '/work') + '/tex/'; os.makedirs(OUT, exist_ok=True)
+HERE = os.path.dirname(os.path.abspath(__file__)); C = os.environ.get('CACHE', HERE + '/cache') + '/tex/'; OUT = os.environ.get('WORK', HERE + '/work') + '/tex/'; os.makedirs(OUT, exist_ok=True)
 S = 1024; R = np.random.default_rng(7); INFO = {}
 def rd(f): b = oiio.ImageBuf(f); a = b.get_pixels(oiio.FLOAT); return a[..., :3] if a.shape[2] >= 3 else np.repeat(a[..., :1], 3, 2)
 def wr(f, a): a = np.clip(a, 0, 1).astype(np.float32); b = oiio.ImageBuf(oiio.ImageSpec(a.shape[1], a.shape[0], a.shape[2], oiio.UINT8)); b.set_pixels(oiio.ROI(), a); b.write(f)

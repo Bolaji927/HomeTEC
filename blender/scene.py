@@ -71,7 +71,11 @@ class Building:
             q = s.bm[m['mat']]
             if q is None or m['sp'] == 'contact': continue
             if not m['vis'] and not (m['sp'] or '').startswith('slab'): continue
-            p, n, u, t = B.world(m); s.parts.append(dict(p=p, n=n, u=u, t=t, mat=q[0], tint=q[1], r=q[2], me=q[3], tags=m['tags'], grp=m['grp'], sp=m['sp'], ro=m['ro'], mir=m.get('mir'), vis=m['vis'], src=m, emissive=B.mats[m['mat']]))
+            p, n, u, t = B.world(m)
+            if B.mats[m['mat']].get('surf') in ('brickPaint', 'brick', 'block'):   # walls built at an angle had their courses standing on end
+                e, d = p[t][:, 1:] - p[t][:, :1], u[t][:, 1:] - u[t][:, :1]; w = np.abs(e[..., 1])
+                if (np.abs(d[..., 0]) * w).sum() > 1.6 * (np.abs(d[..., 1]) * w).sum(): u = u[:, ::-1]
+            s.parts.append(dict(p=p, n=n, u=u, t=t, mat=q[0], tint=q[1], r=q[2], me=q[3], tags=m['tags'], grp=m['grp'], sp=m['sp'], ro=m['ro'], mir=m.get('mir'), vis=m['vis'], src=m, emissive=B.mats[m['mat']]))
         return s
     def node_mats(s, nid, surf=None):
         """materials used by the blueprint parts of a marker (to keep each chair's fabric, each tote's colour)"""
@@ -103,8 +107,8 @@ class Building:
                     for k in np.unique(lv):
                         g = f[lv == k]; T = t[g]; q2 = loc[T][:, :, [b, c]]; lo = q2.reshape(-1, 2).min(0); hi = q2.reshape(-1, 2).max(0); w, h = hi - lo; pa = np.abs((q2[:, 1, 0] - q2[:, 0, 0]) * (q2[:, 2, 1] - q2[:, 0, 1]) - (q2[:, 1, 1] - q2[:, 0, 1]) * (q2[:, 2, 0] - q2[:, 0, 0])).sum() / 2
                         if ar[g].sum() < .12 or w < .03 or h < .03 or pa > w * h * 1.03: continue
-                        wn = Q[:, a] * sn; ctr = p[T].reshape(-1, 3).mean(0); probe = ctr + wn * .3
-                        if not inside(probe) or dead(probe): continue
+                        wn = Q[:, a] * sn; ctr = p[T].reshape(-1, 3).mean(0); probe = ctr + wn * .3; low = np.array([probe[0], min(probe[1], p[T][..., 1].min() + .4), probe[2]])   # a wall that starts below the ceiling counts, even if most of it is above
+                        if not inside(probe) or dead(low): continue
                         if wn[1] < -.9 and ctr[1] < .3 and ctr[1] > -.5: continue      # undersides on the floor
                         if wn[1] > .9 and ctr[1] < -.01 and not (ctr[0] > 102 and ctr[2] < 19.6): continue   # base slab under the finish floors
                         if wn[1] > .9 and 8.9 < ctr[1] < 9.6 and P['grp'] != 'ceil': continue   # tops of walls, above the ceiling

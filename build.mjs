@@ -5,6 +5,7 @@ const src = new URL('./src/', import.meta.url), page = 'DIY-Center-Walkthrough.h
 let html = readFileSync(new URL(page, src), 'utf8').replace(/<script src="([^"]+)"><\/script>/g, (_, file) =>
   `<script>/* ${file} */\n${readFileSync(new URL(file, src), 'utf8').replace(/<\/script/gi, '<\\/script').trimEnd()}\n</script>`);
 if (/<script src=/.test(html)) throw new Error('a script was left out of the bundle');
+html = html.replace(/<img src="(data\/home\/[^"]+)"/g, (_, f) => `<img src="data:image/avif;base64,${readFileSync(new URL(f, src)).toString('base64')}"`);   // home screen pictures
 html = html.replace('id="hometec">DATA<', () => `id="hometec">${data}<`);
 writeFileSync(new URL('./index.html', import.meta.url), html);
 console.log(`index.html  ${(html.length / 1048576).toFixed(1)} MB`);

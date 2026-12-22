@@ -12,8 +12,10 @@ Interactive first-floor 3D walkthrough for the **Habitat for Humanity of Metro L
   - `js/radiance.js`: applies the baked light and reflections for the chosen time of day, one reflection probe per room, soft sun shadows
   - `js/render.js`: renderer, sky, mirrored floors, light shafts, contact shading, bloom, exposure and film response (AgX, the same as Blender)
   - `js/steam.js`: Steam Controller support (direct WebHID link, and button order for the Linux driver)
+  - `js/show.js`: the rotating pictures behind the title screen
   - `js/app.js`: collision, controls, HUD, minimap, guided tour and the frame loop
   - `data/hometec.bin`: the finished building (shapes, surfaces and light), written by Blender
+  - `data/home/`: the title screen pictures, rendered in Blender
 - [`build.mjs`](build.mjs): run `node build.mjs` after changing the web page to rebuild `index.html`. No packages to install.
 - [`blender/`](blender): how the building is made. `blender/make.sh` runs every step in order:
   1. `polyhaven.mjs` downloads the scanned models and materials, `1_export.mjs` reads the layout from `blueprint/`
@@ -21,10 +23,11 @@ Interactive first-floor 3D walkthrough for the **Habitat for Humanity of Metro L
   3. `3_build.py` puts the building together as `blender/work/hometec.blend`, which you can open and look around in Blender. `replace.py` says which model stands where
   4. `4_light.py` and `4_volume.py` work out the light in every room with Cycles, Blender's renderer, and a small light tracer
   5. `5_finish_light.py` and `6_export.py` clean it and pack it for the web
+  6. `home.py` renders the title screen pictures. Camera positions are at the top of the file; `blender/make.sh 7` renders them again
   - `still.py` renders single high-quality pictures
 - [`blueprint/`](blueprint): the layout. Every wall, counter, shelf and piece of furniture is placed here in code, so this is where to move things. Run `blender/make.sh 1` afterwards.
 
-`make.sh` needs Linux, Blender 5.3, node, g++, ffmpeg and Chromium, and takes about an hour on a desktop graphics card. It is only needed after changing the building itself.
+`make.sh` needs Linux, Blender 5.3, node, g++, ffmpeg and Chromium, and takes two to three hours on a desktop graphics card. It is only needed after changing the building itself.
 
 Add `?post=0` to the address to turn off the screen effects on a slow computer. Touch devices skip them automatically, and a computer that cannot keep up drops mirrored floors, light shafts and contact shading by itself.
 
@@ -32,7 +35,7 @@ Scanned models and materials are from [Poly Haven](https://polyhaven.com) (CC0, 
 
 ## Features
 
-- **Transparent Title Screen**: Layered over the live 3D front entrance and exterior **Habitat for Humanity | Home TEC** sign, letting visitors choose **Guided Tour** or **Free Roam**.
+- **Title Screen**: eleven path-traced pictures of the building, most of them looking in at night with the lights on, change every few seconds while visitors choose **Guided Tour** or **Free Roam**. The dots, the pause button and the left and right arrow keys control them.
 - **16-Stop Guided Tour**: Zero-backtrack clockwise walkthrough covering the Lobby, Collaborative Room 101, Coffee Bar & original overhead skylight, Storage 107, IT/AV 107A, Restrooms 109–112, Warming Kitchen 113, Offices 115–120, Open Office 121, Classrooms 102–105, and Corridor 106 (8 s single-angle stops, 5 s multi-angle views, enlarged Pause/Resume control).
 - **Built in Blender**: furniture, plants and tools are detailed or scanned models with scanned wood, fabric, brick, concrete and leather.
 - **Realistic Lighting**: the light in every room is rendered ahead of time in Blender, so it bounces between walls, floor and furniture the way real light does. On top of that come live sun shadows that soften with distance, sunbeams from the windows and the three Sheet A130 skylights, mirror-like polished floors, a reflection probe in every room, and exposure that settles like an eye when you walk from a dark room to a bright one.

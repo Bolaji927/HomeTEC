@@ -29,6 +29,7 @@ pickle.dump(dict(parts=S.parts, placed=S.placed, resolved=resolved, mats=S.M.lis
 
 bmat, mesh = maker(S.M, S.LW, S.LH)
 cols = {}
+APP = S.B.j['app']; ajar = lambda g: bool(g) and g.split(':')[0] in ('gen', 'rest', 'swing') and APP[g.split(':')[0]][int(g.split(':')[1])]['open']   # doors that stand open at the start
 def coll(n, up=None):
     if n not in cols: cols[n] = bpy.data.collections.new(n); (up or sc.collection).children.link(cols[n])
     return cols[n]
@@ -50,9 +51,9 @@ B = {}
 for P in S.parts:
     if not P['vis'] or P['sp'] == 'slab': continue
     if S.M.list[P['mat']]['cls'] == 'glow': c = P['p'].mean(0); P['tint'] = lamp(S.M.list[P['mat']], c[0], c[2])
-    lm = P['uv2'][:, 0].max() >= 0; B.setdefault((zone(P), tagname(P['tags']), P['mat'], lm, P['ro'] > 0, tuple(np.round(P['tint'], 4).tolist()) if S.M.list[P['mat']]['cls'] == 'glow' else None), []).append(P)
-for (z, tg, m, lm, ro, gl), P in B.items():
-    ob = bpy.data.objects.new(f"{z} · {S.M.list[m].get('surf') or S.M.list[m]['cls']}", mesh('m', P, np.concatenate([q['uv2'] for q in P]))); ob.data.materials.append(bmat(m, gl)); coll(z).objects.link(ob); ob['tag'] = tg; ob['lm'] = int(lm); ob['street'] = int(z == 'Outside')
+    lm = P['uv2'][:, 0].max() >= 0; B.setdefault((zone(P), tagname(P['tags']), P['mat'], lm, P['ro'] > 0, ajar(P['grp']), tuple(np.round(P['tint'], 4).tolist()) if S.M.list[P['mat']]['cls'] == 'glow' else None), []).append(P)
+for (z, tg, m, lm, ro, aj, gl), P in B.items():
+    ob = bpy.data.objects.new(f"{z} · {S.M.list[m].get('surf') or S.M.list[m]['cls']}", mesh('m', P, np.concatenate([q['uv2'] for q in P]))); ob.data.materials.append(bmat(m, gl)); coll(z).objects.link(ob); ob['tag'] = tg; ob['lm'] = int(lm); ob['street'] = int(z == 'Outside'); ob['ajar'] = int(aj)
     if S.M.list[m]['cls'] in ('glass', 'basic') or ro: ob.visible_shadow = ob.visible_diffuse = False
 # detailed models: one mesh each, linked wherever they stand
 AM = {}

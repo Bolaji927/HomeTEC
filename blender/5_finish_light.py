@@ -15,6 +15,26 @@ def grow(c, ok, n):
         for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)): m = shift(ok, dy, dx, False) & (shift(own, dy, dx, -2) == own); s += shift(c, dy, dx, 0) * m[..., None]; k += m
         f = ~ok & (k > 0); c[f] = s[f] / k[f][:, None]; ok = ok | f
     return c, ok
+# where two wall pieces overlap in one plane (above every double door) they darken each other: those texels are filled in from beside
+seam = np.zeros((H, W), bool)
+def seams():
+    bx = [(i, P, P['p'].min(0), P['p'].max(0)) for i, P in enumerate(S['parts']) if P['vis'] and not P['grp'] and P['uv2'].max() > 0 and S['mats'][P['mat']].get('surf') == 'paint' and np.ptp(P['p'][:, 1]) > 2]; n = 0
+    for ax in (0, 2):
+        o = 2 - ax
+        for i, P, lo, hi in bx:
+            for j, Q, l2, h2 in bx:
+                if i == j or abs(lo[o] - l2[o]) > .01 or abs(hi[o] - h2[o]) > .01 or hi[o] - lo[o] > 1.5 or min(hi[1], h2[1]) - max(lo[1], l2[1]) < 1: continue
+                c, d = max(lo[ax], l2[ax]), min(hi[ax], h2[ax])
+                if not .01 < d - c < .4: continue
+                for sg in (1, -1):
+                    v = (P['n'][:, o] * sg > .9) & (P['uv2'][:, 0] >= 0)
+                    if v.sum() < 3: continue
+                    A = np.c_[P['p'][v][:, [ax, 1]], np.ones(v.sum())]; K, *_ = np.linalg.lstsq(A, P['uv2'][v], rcond=None)
+                    if np.abs(A @ K - P['uv2'][v]).max() > .3: continue
+                    y0, y1 = P['p'][v][:, 1].min(), P['p'][v][:, 1].max(); q = np.array([[c - .16, y0, 1], [d + .16, y1, 1]]) @ K; q[:, 0] = np.clip(q[:, 0], P['uv2'][v][:, 0].min(), P['uv2'][v][:, 0].max()); q[:, 1] = np.clip(q[:, 1], P['uv2'][v][:, 1].min(), P['uv2'][v][:, 1].max())
+                    x0, z0 = np.floor(q.min(0)).astype(int); x1, z1 = np.ceil(q.max(0)).astype(int); seam[max(z0 - 1, 0):z1 + 1, max(x0 - 1, 0):x1 + 1] = True; n += 1
+    print('wall seams', n)
+seams()
 from concurrent.futures import ThreadPoolExecutor
 def avif(png, crf):
     """full colour resolution: ordinary WebP blurs colour between texels, which showed up as blotches on plain walls"""
@@ -26,11 +46,19 @@ def even(d):
         if min(w, h) > 13 or max(w, h) < 16: continue
         a = d[y:y + h, x:x + w]; ax = 1 if w > h else 0; p = np.pad(a, [(6, 6) if i == ax else (0, 0) for i in range(3)], 'edge'); a[:] = sum(np.take(p, range(i, i + a.shape[ax]), ax) * k[i] for i in range(13))
     return d
+def calm(d):
+    """the cleaner sometimes keeps grain as if it were a stain: average each texel with neighbours of nearly the same brightness, which leaves real shadow edges alone"""
+    g = np.log(d.mean(-1) + .004); s = np.zeros_like(d); k = np.zeros(g.shape, np.float32); R = 5
+    for dy in range(-R, R + 1):
+        for dx in range(-R, R + 1):
+            if dx * dx + dy * dy > R * R + 1: continue
+            w = np.exp(-(dx * dx + dy * dy) / 14 - (shift(g, dy, dx, 99) - g) ** 2 / .045) * (shift(own, dy, dx, -2) == own); s += shift(d, dy, dx, 0) * w[..., None]; k += w
+    return np.where((own >= 0)[..., None], s / np.maximum(k, 1e-6)[..., None], d).astype(np.float32)
 def one(v, l):
     a = np.load(f'{WORK}/lm_{v}{l}.npy').astype(np.float32); ok = a[..., 3] > .5; c = np.nan_to_num(a[..., :3])
     # texels partly hidden inside another part come out too dark: scale them back up by the part that is open, and refill the ones that are mostly hidden from beside
-    b = np.maximum(np.fromfile(f'{WORK}/buried{v}.u8', np.uint8).reshape(H, W).astype(np.float32) - 1, 0) / 36; c = c / np.maximum(1 - b, .3)[..., None]; keep = c.copy(); had = ok.copy(); ok = ok & (b < .6); c[~ok] = 0; c, ok = grow(c, ok, 10); lost = had & ~ok; c[lost] = keep[lost]; ok |= lost
-    c = np.minimum(c, 60); c[~ok] = 0; d = denoise(c, guide); return even(np.maximum(d, 0))
+    b = np.maximum(np.fromfile(f'{WORK}/buried{v}.u8', np.uint8).reshape(H, W).astype(np.float32) - 1, 0) / 36; c = c / np.maximum(1 - b, .3)[..., None]; keep = c.copy(); had = ok.copy(); ok = ok & (b < .6) & ~seam; c[~ok] = 0; c, ok = grow(c, ok, 10); lost = had & ~ok; c[lost] = keep[lost]; ok |= lost
+    c = np.minimum(c, 60); c[~ok] = 0; d = denoise(c, guide); return even(calm(np.maximum(d, 0)))
 res = {}
 for v in VAR:
     for l in range(4): res[v, l] = one(v, l); print('cleaned', v, l, f'{time.time() - t0:.0f}s', flush=True)
