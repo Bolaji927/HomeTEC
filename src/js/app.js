@@ -100,7 +100,7 @@ const imgData = img => { const c = document.createElement('canvas'); c.width = i
 
 let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 
-Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(([fImg, cImg, rImg]) => {
+Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(async ([fImg, cImg, rImg]) => {
   const G = P.grid;
   const floorD = imgData(fImg), collD = imgData(cImg), roomD = imgData(rImg);
 
@@ -194,6 +194,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   };
   let idleUntil = performance.now() + 1500;
   wake = (ms = 700) => { idleUntil = Math.max(idleUntil, performance.now() + ms); };
+  let nextTime = () => {}, flipLamps = () => {};
   let statusToast = '', statusToastUntil = 0;
   const flashToast = (msg, ms = 2200) => { statusToast = msg; statusToastUntil = performance.now() + ms; wake(ms + 150); };
 
@@ -241,6 +242,8 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     $('#hint').classList.add('gone');
     if (tour.on && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown'].includes(e.code)) endTour();
     if (e.code === 'KeyM') toggleMode();
+    if (e.code === 'KeyT' && !e.repeat) nextTime();
+    if (e.code === 'KeyL' && !e.repeat) flipLamps();
     if (e.code === 'KeyE' && mode === 'walk' && !tour.on) tryToggleCenterDoor();
   });
   addEventListener('keyup', e => { keys[e.code] = false; wake(400); if (e.key === 'Meta' || e.key === 'OS') for (const k in keys) keys[k] = false; });   // macOS never sends keyup for keys released while Cmd is held
@@ -462,6 +465,8 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     if (lx || ly || rx || ry || df || ds || pad.x || pad.y) { roamGlide = null; out.active = true; $('#hint').classList.add('gone'); }
     if (edge(9)) { tour.on ? endTour() : startTour(); out.active = true; }
     if (edge(3) || edge(8)) { toggleMode(); out.active = true; }
+    if (edge(5)) { nextTime(); out.active = true; }
+    if (edge(11)) { flipLamps(); out.active = true; }
     if (edge(0) || edge(2) || edge(17)) {
       out.active = true;
       if (tour.on) tourNext();
@@ -592,6 +597,10 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   function resize() { const w = innerWidth, h = innerHeight; stage.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); drawBase(); mapKey = ''; updateOrientation(); wake(); }
   addEventListener('resize', resize); resize();
 
+  // ---------- time of day and lamps ----------
+  const rad = stage.rad;
+  const relight = async (o = {}) => { if (!rad) return; rad.set(o); let cv = null; await rad.apply((t, lamps) => { if (stage.post) stage.post.hold(); cv = ceilGroup.visible; ceilGroup.visible = true; stage.world(t, lamps); (C.skyViews || []).forEach(m => m.color.copy(m.userData.c).multiplyScalar(t.stars ? 0.012 : t.sun ? 0.62 : 1.15)); }); if (cv === null) return; ceilGroup.visible = cv; updateShadows(); wake(1600); };
+
   // ---------- performance: fuse static meshes that share a material into 40 ft chunks ----------
   { const protect = new Set([liftG, skirt, gate]); [swingDoors, restDoors, genDoors].forEach(l => l.forEach(d => protect.add(d.pivot)));
     scene.updateMatrixWorld(true);
@@ -626,7 +635,11 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     const prune = g => { g.children.slice().forEach(k => { if (!k.isMesh) prune(k); }); if (g !== root && !g.isMesh && !g.children.length && !protect.has(g) && g.parent) g.parent.remove(g); }; prune(root);
     const mats = new Set(); let n = 0; root.traverse(o => { if (o.isMesh) { n++; mats.add(o.material); } });
     // reflections: photograph the finished collaborative room once and light every glossy surface with it
-    updateShadows(); stage.captureInterior(60, 5.4, 36); updateShadows();
+    if (rad) { // everything takes shadow, and an unseen roof above the ceilings stops the sun creeping in over the tops of the walls
+      root.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); const lid = new THREE.MeshBasicMaterial({ transparent: true, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }); lid.shadowSide = THREE.DoubleSide; C.roofs.forEach(g => { const o = new THREE.Mesh(g, lid); o.castShadow = true; ceilGroup.add(o); });
+      rad.attach(scene).forEach(m => { if ([0.65, 1.7, 0.45].includes(m.emissiveIntensity) && !m.emissiveMap) stage.glow.push([m, m.emissiveIntensity]); });   // shades, globes and filament bulbs
+      stage.glow.push([K.M.glow, 3], [K.M.glowSoft, 0.95]); if (C.contact) C.contact.visible = false; if (C.skyViews) C.skyViews.forEach(m => { m.userData.c = m.color.clone(); }); await relight(); }
+    else { updateShadows(); stage.captureInterior(60, 5.4, 36); updateShadows(); }
     window.__stats = { meshesBefore: before, merged, newMeshes: after, meshesAfter: n, materials: mats.size };
   }
 
@@ -641,7 +654,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
       bF.setAttribute('aria-pressed', st.free); bT.setAttribute('aria-pressed', st.tables || st.free);
       bF.textContent = st.free ? 'Show furniture' : 'Empty room'; bT.textContent = (st.tables || st.free) ? 'Show tables' : 'Hide tables';
       bT.disabled = st.free; bT.style.opacity = st.free ? 0.5 : 1;
-      updateShadows();
+      updateShadows(); relight({ variant: st.free ? 2 : st.tables ? 1 : 0 });
     };
     const mk = (id, label) => { const b = document.createElement('button'); b.id = id; b.textContent = label; b.setAttribute('aria-pressed', 'false'); $('#acts').insertBefore(b, $('#mode')); return b; };
     const bF = mk('tglFree', 'Empty room'), bT = mk('tglTables', 'Hide tables');
@@ -649,6 +662,10 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     bF.addEventListener('click', () => { st.free = !st.free; apply(); bF.blur(); });
     bT.addEventListener('click', () => { st.tables = !st.tables; apply(); bT.blur(); });
     window.__tog = st; window.__applyTog = apply;
+    if (rad) { const T_ = [['day', 'Day'], ['golden', 'Golden hour'], ['night', 'Night']], bD = mk('tglTime', T_[0][1]), bL = mk('tglLamps', 'Lights on'); bD.title = 'Change the time of day (T)'; bL.title = 'Switch the building\u2019s lights on or off (L)'; bL.setAttribute('aria-pressed', 'true');
+      const time = k => { relight({ time: k }); bD.textContent = T_.find(t => t[0] === k)[1]; }, lamps = on => { relight({ lamps: on }); bL.textContent = on ? 'Lights on' : 'Lights off'; bL.setAttribute('aria-pressed', on); };
+      const next = () => { const i = T_.findIndex(t => t[0] === rad.time); time(T_[(i + 1) % 3][0]); flashToast(T_[(i + 1) % 3][1], 1600); }; nextTime = next; flipLamps = () => { lamps(!rad.lamps); flashToast(rad.lamps ? 'Lights on' : 'Lights off', 1600); };
+      bD.addEventListener('click', () => { next(); bD.blur(); }); bL.addEventListener('click', () => { flipLamps(); bL.blur(); }); window.__light = { time, lamps, rad, relight }; }
   }
 
   // ---------- guided tour: zero-backtrack clockwise walkthrough with smooth easing and auto-opening doors ----------
@@ -966,11 +983,14 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     genDoors.forEach(d => { const t = d.open ? 1 : 0; if (Math.abs(t - d.ang) > 0.002) { d.ang += (t - d.ang) * Math.min(1, dt * 6); d.pivot.rotation.y = d.thO * 0.985 * d.ang; active = true; } });
     swingDoors.forEach(d => { const t = d.open ? 1.5 : 0; if (Math.abs(t - d.ang) > 0.002) { d.ang += (t - d.ang) * Math.min(1, dt * 6); d.pivot.rotation.y = (d.hingeLeft ? -1 : 1) * d.ang; active = true; } });
 
+    stage.walking = mode === 'walk'; if (stage.eye(dt, mode !== 'walk')) active = true;
     if (!active && renderedFrames > 2) return;
     renderedFrames++;
     // adaptive resolution: drop the render scale a notch if frames run slow, restore it when there is headroom
     { ema = ema * 0.92 + dt * 0.08; if (now - lastAdapt > 1500) { const full = Math.min(devicePixelRatio, 2);
-        if (ema > 0.03 && pr <= 1 && stage.post && stage.post.ao) { stage.post.ao = false; ema = 0.016; lastAdapt = now; }
+        // on a slow computer the costliest effects go first: mirrored floors, then light shafts, then contact shading
+        const drop = ema > 0.03 && pr <= 1 && (stage.rad && stage.floorView && !stage.touch ? () => { stage.floorView = false; } : stage.post && stage.rad && stage.post.shafts ? () => { stage.post.shafts = false; } : stage.post && stage.post.ao ? () => { stage.post.ao = false; } : null);
+        if (drop) { drop(); ema = 0.016; lastAdapt = now; }
         else if (ema > 0.027 && pr > 1) { pr = Math.max(1, pr - 0.25); renderer.setPixelRatio(pr); stage.setSize(innerWidth, innerHeight); lastAdapt = now; }
         else if (ema < 0.015 && pr < full) { pr = Math.min(full, pr + 0.25); renderer.setPixelRatio(pr); stage.setSize(innerWidth, innerHeight); lastAdapt = now; } } }
     stage.render(); drawMap();
