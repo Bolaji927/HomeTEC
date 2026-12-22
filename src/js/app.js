@@ -4,6 +4,7 @@
 const P = window.PLAN;
   const SF = {100:194,101:2560,102:332,103:491,104:415,105:415,106:132,107:895,108:169,109:52,110:52,111:44,112:44,113:211,114:166,115:97,116:97,117:97,118:97,119:97,120:97,121:427};
   P.rooms.forEach(r => r.sf = SF[r.no] || r.sf);
+  P.rooms.find(r => r.no === '103').name = 'WORKSHOP'; P.rooms.find(r => r.no === '104').name = 'CLASSROOM';
   // Straightened, zero-overlap architectural walls (replaces 217 raster-traced fragments and slivers)
   P.walls = [
     // North exterior wall
