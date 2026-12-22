@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Habitat DIY Center — 3D Walkthrough</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2312365f'/%3E%3Cpath d='M12 31L32 14l20 17v20H38V39H26v12H12z' fill='%23fbfaf6'/%3E%3Cpath d='M32 14l20 17h-6L32 19 18 31h-6z' fill='%23e85d04'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" media="print" onload="this.media='all'">
+<style>
+/* VOICE everyday: a site walk-through for someone planning a space
+   IDEA the architect's sheet come to life: plan-sheet labels, room tags with numbers and square feet
+   PICTURE the full-screen 3D building itself, with the drawing's floor plan as a live minimap
+   COLOUR warm white walls, graphite ink, safety orange #e85d04 for "you are here"
+   TYPE Archivo wide 800 for the title, Archivo for everything else
+   LAYOUT scene fills the screen; title top-left, actions top-right, room tag bottom-left, map bottom-right; phone landscape keeps controls ergonomic and HUD compact */
+:root{color-scheme:light;--ink:#1d2125;--paper:rgba(255,255,255,.9);--line:rgba(29,33,37,.14);--accent:#e85d04}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#bcd6e8;color:var(--ink);font:15px/1.4 Archivo,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#scene.door-hover{cursor:pointer}
+.hud{position:fixed;z-index:2;background:var(--paper);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#head{top:calc(12px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));padding:10px 14px}
+#head h1{margin:0;font-size:20px;line-height:1.05;letter-spacing:-.02em;font-weight:800;font-stretch:118%}
+#head p{margin:3px 0 0;font-size:13px;color:#4a5157}
+#acts{position:fixed;z-index:2;top:calc(12px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:65vw}
+#acts button,#acts select{font:600 14px Archivo,system-ui,sans-serif;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;height:40px;padding:0 14px;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#acts select{max-width:210px}
+@media (min-width:681px) and (max-width:1500px){#acts{gap:6px;max-width:calc(100vw - 300px)}#acts button,#acts select{font-size:13px;padding:0 10px;height:38px}#acts select{max-width:150px}}
+#acts button:hover,#acts select:hover{border-color:var(--ink)}
+#acts button:focus-visible,#acts select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#acts button[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+#mode{background:var(--ink)!important;color:#fff!important}
+#tag{left:max(16px,env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:10px 14px 10px 12px;display:flex;align-items:center;gap:10px}
+#tag i{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px rgba(232,93,4,.25);flex:none}
+#room{font-weight:700;font-size:16px;white-space:nowrap}
+#roomsf{font-size:13px;color:#4a5157;white-space:nowrap}
+#mapbox{right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:8px;width:300px}
+#map{display:block;width:100%;height:162px;cursor:crosshair}
+#mapbox small{display:block;font-size:12px;color:#4a5157;margin-top:4px}
+#hint{position:fixed;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(29,33,37,.88);color:#fff;padding:16px 20px;border-radius:12px;text-align:center;pointer-events:none;transition:opacity .4s;max-width:min(380px,calc(100vw - 32px))}
+#hint b{display:block;font-size:17px;margin-bottom:6px}
+#hint kbd{font:600 12px Archivo,sans-serif;border:1px solid rgba(255,255,255,.5);border-radius:4px;padding:1px 5px}
+#hint.gone{opacity:0}
+.touch-only{display:none}
+@media (pointer:coarse){.touch-only{display:block}.mouse-only{display:none}}
+#cross{position:fixed;z-index:1;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none;transition:transform .12s,background .12s}
+#cross.door-near{transform:scale(1.6);background:var(--accent)}
+body.orbiting #cross,body.touring #cross{display:none}
+body:not(.orbiting) #tglLabels{display:none}
+#doorCue{position:fixed;z-index:2;left:50%;top:calc(50% + 18px);transform:translateX(-50%);background:rgba(29,33,37,.84);color:#fff;font:600 12px Archivo,system-ui,sans-serif;padding:4px 10px;border-radius:99px;pointer-events:none;white-space:nowrap}
+#tourCard{position:fixed;z-index:3;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));width:min(480px,calc(100vw - 32px));background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px 16px 12px;box-shadow:0 10px 30px rgba(0,0,0,.18);font:400 14px/1.45 Archivo,system-ui,sans-serif;color:var(--ink);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#tourCard[hidden]{display:none}
+#tourCard .tc-top{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;opacity:.7;text-transform:uppercase;letter-spacing:.04em}
+#tourCard h3{margin:4px 0 2px;font-size:18px}
+#tourCard p{margin:0 0 10px}
+#tourCard .tc-bar{height:3px;background:var(--line);border-radius:2px;overflow:hidden;margin-bottom:10px}
+#tourCard .tc-bar i{display:block;height:100%;width:0;background:var(--accent)}
+#tourCard .tc-btns{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+#tourCard button{font:600 13px Archivo,system-ui,sans-serif;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:9px;height:32px;padding:0 12px;cursor:pointer}
+#tourCard #tcPause{height:38px;min-width:108px;padding:0 18px;font-size:14.5px;font-weight:700;background:rgba(29,33,37,.07);border-color:rgba(29,33,37,.3)}
+#tourCard #tcPause:hover{border-color:var(--ink);background:rgba(29,33,37,.13)}
+#tourCard #tcPause[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+#tourCard #tcNext{background:var(--ink);color:#fff;border-color:var(--ink)}
+#tourCard #tcEnd{height:26px;font-size:12px;text-transform:none;letter-spacing:0}
+body.touring #toast{display:none}
+@media (max-width:1120px){body.touring #mapbox{display:none}}
+#labels{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;text-align:center;background:rgba(255,255,255,.88);border:1px solid var(--line);border-radius:6px;padding:2px 7px;white-space:nowrap;font-size:12px;line-height:1.25}
+.lab b{display:block;font-size:12px}
+.lab.sm{padding:1px 5px}
+.lab.mini{padding:1px 5px}.lab.mini b,.lab.mini span{display:none}.lab.mini::after{content:attr(data-no);font-weight:700}
+.lab span{color:#4a5157;font-size:11px}
+#toast{left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:9px 14px;font-weight:600;white-space:nowrap;z-index:4}
+#loading{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:#e9e7e2;font-weight:700}
+/* On-screen mobile maneuver controls (shown on touch devices in walk mode) */
+#mCtrl{position:fixed;inset:0;z-index:3;pointer-events:none;display:none}
+body.touch-ui:not(.orbiting):not(.touring) #mCtrl{display:block}
+#mJoy{position:fixed;left:max(18px,env(safe-area-inset-left,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));width:116px;height:116px;border-radius:50%;background:rgba(29,33,37,.32);border:2px solid rgba(255,255,255,.68);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:auto;touch-action:none;box-shadow:0 6px 20px rgba(0,0,0,.22)}
+#mJoy::before{content:'▲';position:absolute;top:7px;left:50%;transform:translateX(-50%);font-size:9px;color:rgba(255,255,255,.65);pointer-events:none}
+#mJoy::after{content:'▼';position:absolute;bottom:7px;left:50%;transform:translateX(-50%);font-size:9px;color:rgba(255,255,255,.65);pointer-events:none}
+#mJoy .lr{position:absolute;top:50%;transform:translateY(-50%);font-size:9px;color:rgba(255,255,255,.65);pointer-events:none}
+#mJoy .lr.l{left:8px}#mJoy .lr.r{right:8px}
+#mKnob{position:absolute;left:35px;top:35px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.94);border:2px solid var(--accent);box-shadow:0 3px 10px rgba(0,0,0,.28);pointer-events:none;transition:transform .04s linear}
+#mActs{position:fixed;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(2,auto);gap:8px;pointer-events:auto}
+#mActs button{font:700 12px Archivo,system-ui,sans-serif;color:#fff;background:rgba(29,33,37,.66);border:1.5px solid rgba(255,255,255,.5);border-radius:999px;height:44px;min-width:66px;padding:0 13px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:manipulation;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.22)}
+#mActs button[aria-pressed=true],#mActs button.ready{background:var(--accent);border-color:#fff}
+#mLookHint{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:calc(120px + env(safe-area-inset-bottom,0px));font:600 11px Archivo,system-ui,sans-serif;color:rgba(255,255,255,.85);text-shadow:0 1px 3px rgba(0,0,0,.6);pointer-events:none;opacity:.85}
+/* Portrait-to-landscape enforcement overlay on mobile phones */
+#rotateOverlay{position:fixed;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;text-align:center;background:rgba(20,25,31,.94);color:#fff;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#rotateOverlay.show{display:flex}
+#rotateOverlay .rot-icon{width:64px;height:64px;border:3px solid #fff;border-radius:12px;position:relative;animation:rotPhone 2s ease-in-out infinite}
+#rotateOverlay .rot-icon::after{content:'';position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:14px;height:3px;border-radius:2px;background:var(--accent)}
+@keyframes rotPhone{0%,20%{transform:rotate(0deg)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0deg)}}
+#rotateOverlay h2{margin:4px 0 0;font-size:22px;font-weight:800}
+#rotateOverlay p{margin:0;max-width:300px;font-size:14px;color:rgba(255,255,255,.82)}
+#rotateOverlay .rot-btn{font:700 15px Archivo,system-ui,sans-serif;background:var(--accent);color:#fff;border:0;border-radius:10px;padding:12px 22px;cursor:pointer}
+#rotateOverlay .rot-skip{font:600 13px Archivo,system-ui,sans-serif;background:transparent;color:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:7px 14px;cursor:pointer}
+/* Compact layout for touch devices & phone landscape */
+body.touch-ui #head{padding:6px 10px}
+body.touch-ui #head h1{font-size:15px}
+body.touch-ui #head p{display:none}
+body.touch-ui #acts{gap:5px;max-width:68vw}
+body.touch-ui #acts button,body.touch-ui #acts select{height:34px;font-size:12px;padding:0 9px;border-radius:8px}
+body.touch-ui #acts select{max-width:132px}
+body.touch-ui #tag{left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:6px 12px;gap:8px}
+body.touch-ui #room{font-size:13px}
+body.touch-ui #roomsf{font-size:11px}
+body.touch-ui #mapbox{width:200px;padding:5px;top:calc(52px + env(safe-area-inset-top,0px));bottom:auto;right:max(14px,env(safe-area-inset-right,0px))}
+body.touch-ui #map{height:108px}
+body.touch-ui #mapbox small{display:none}
+body.touch-ui #mapbox.collapsed{display:none}
+body.touch-ui #toast{bottom:calc(68px + env(safe-area-inset-bottom,0px));font-size:12px;padding:6px 12px}
+body.touch-ui.touring #tag{display:none}
+@media (max-height:500px){
+ #tourCard{bottom:calc(10px + env(safe-area-inset-bottom,0px));padding:10px 12px 9px;width:min(440px,calc(100vw - 24px))}
+ #tourCard h3{font-size:15px}
+ #tourCard p{font-size:12.5px;margin-bottom:7px}
+ #tourCard button{height:28px;font-size:12px;padding:0 10px}
+ #tourCard #tcPause{height:34px;min-width:96px;padding:0 14px;font-size:13.5px}
+ #mJoy{width:104px;height:104px}
+ #mKnob{left:30px;top:30px;width:40px;height:40px}
+ #mActs button{height:38px;min-width:58px;font-size:11.5px;padding:0 10px}
+ #mLookHint{bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+}
+@media (max-width:680px){
+ #head{padding:6px 10px}#head h1{font-size:15px}#head p{display:none}
+ #acts{top:calc(48px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));max-width:none;justify-content:flex-start;gap:5px}
+ #acts select{max-width:138px;font-size:12px;padding:0 8px;height:32px}#acts button{padding:0 9px;font-size:12px;height:32px}
+ #mapbox{width:185px;padding:6px}#map{height:100px}#mapbox small{display:none}
+ #tag{padding:7px 10px}#room{font-size:13px}
+}
+/* Video-game-style transparent starting menu layered over the live 3D front entrance */
+#head,#acts,#tag,#mapbox,#cross{transition:opacity .35s ease}
+body.menu-open #head,body.menu-open #acts,body.menu-open #tag,body.menu-open #mapbox,body.menu-open #cross,body.menu-open #hint,body.menu-open #mCtrl,body.menu-open #doorCue,body.menu-open #toast{opacity:0!important;pointer-events:none!important}
+#startMenu{position:fixed;inset:0;z-index:6;display:flex;align-items:flex-end;justify-content:flex-start;padding:clamp(20px,4.5vh,48px) clamp(20px,4.2vw,56px);padding-left:max(clamp(20px,4.2vw,56px),env(safe-area-inset-left,0px));padding-bottom:max(clamp(20px,4.5vh,48px),env(safe-area-inset-bottom,0px));background:linear-gradient(to top,rgba(14,20,28,.72) 0%,rgba(14,20,28,.32) 25%,rgba(14,20,28,0) 50%),linear-gradient(to right,rgba(14,20,28,.40) 0%,rgba(14,20,28,.12) 34%,rgba(14,20,28,0) 58%);opacity:1;transition:opacity .35s ease,visibility .35s ease}
+#startMenu.leaving{opacity:0;pointer-events:none;visibility:hidden}
+#startMenu .sm-panel{width:min(436px,calc(100vw - 40px));display:flex;flex-direction:column;gap:12px;transform:translateY(0);transition:transform .35s ease}
+#startMenu.leaving .sm-panel{transform:translateY(12px)}
+#startMenu .sm-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#ffb07c;text-shadow:0 1px 8px rgba(0,0,0,.65)}
+#startMenu .sm-eyebrow::before{content:'';width:18px;height:2px;background:var(--accent);border-radius:2px;box-shadow:0 0 8px rgba(232,93,4,.75)}
+#startMenu .sm-title{margin:0;font-size:clamp(26px,3.1vw,38px);line-height:1.05;font-weight:800;font-stretch:112%;letter-spacing:-.025em;color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.58)}
+#startMenu .sm-prompt{margin:-2px 0 2px;font-size:14.5px;font-weight:500;color:rgba(244,247,250,.92);text-shadow:0 1px 10px rgba(0,0,0,.65)}
+#startMenu .sm-opts{display:flex;flex-direction:column;gap:10px}
+#startMenu .sm-btn{position:relative;display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:13px 16px 13px 18px;border-radius:11px;border:1.5px solid rgba(255,255,255,.24);background:rgba(16,23,32,.52);color:#fff;cursor:pointer;font-family:inherit;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 8px 24px rgba(0,0,0,.22);transition:transform .15s ease,background .15s ease,border-color .15s ease,box-shadow .15s ease}
+#startMenu .sm-btn > *{pointer-events:none}
+#startMenu .sm-btn::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:4px;border-radius:0 4px 4px 0;background:var(--accent);opacity:0;transform:scaleY(.35);transition:opacity .15s ease,transform .15s ease}
+#startMenu .sm-btn .sm-arrow{flex:none;width:18px;font-size:13px;color:var(--accent);opacity:.38;transform:translateX(-4px);transition:opacity .15s ease,transform .15s ease;text-shadow:0 0 10px rgba(232,93,4,.7)}
+#startMenu .sm-btn .sm-copy{display:flex;flex-direction:column;gap:2px}
+#startMenu .sm-btn .sm-label{font-size:17px;font-weight:800;letter-spacing:.01em;line-height:1.15}
+#startMenu .sm-btn .sm-sub{font-size:12.5px;color:rgba(229,235,242,.85);line-height:1.25}
+#startMenu .sm-btn.selected,#startMenu .sm-btn:focus-visible{outline:none;background:rgba(18,28,40,.76);border-color:rgba(255,255,255,.8);transform:translateX(6px);box-shadow:0 12px 30px rgba(0,0,0,.34),0 0 0 1px rgba(232,93,4,.58)}
+#startMenu .sm-btn.selected::before,#startMenu .sm-btn:focus-visible::before{opacity:1;transform:scaleY(1)}
+#startMenu .sm-btn.selected .sm-arrow,#startMenu .sm-btn:focus-visible .sm-arrow{opacity:1;transform:translateX(0)}
+#startMenu .sm-foot{display:flex;align-items:center;gap:8px;margin-top:2px;font-size:12px;font-weight:600;color:rgba(235,241,247,.8);text-shadow:0 1px 6px rgba(0,0,0,.7)}
+#steamBtn{align-self:flex-start;display:inline-flex;align-items:center;gap:9px;padding:8px 13px 8px 11px;border-radius:9px;border:1px solid rgba(255,255,255,.28);background:rgba(16,23,32,.52);color:#fff;font:600 13px Archivo,system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#steamBtn[hidden]{display:none}
+#steamBtn:hover,#steamBtn:focus-visible{outline:none;border-color:rgba(255,255,255,.8);background:rgba(18,28,40,.76)}
+#steamBtn svg{width:22px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5}
+#steamBtn.on{border-color:#5fd08a;color:#c9f5d8}
+#steamNote{margin:0;max-width:400px;font-size:12.5px;line-height:1.4;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+#startMenu .sm-foot kbd{font:700 11px Archivo,system-ui,sans-serif;padding:1px 6px;border-radius:4px;border:1px solid rgba(255,255,255,.42);background:rgba(16,23,32,.48);color:#fff}
+@media (max-height:520px){
+ #startMenu{padding:14px 20px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-bottom:max(14px,env(safe-area-inset-bottom,0px))}
+ #startMenu .sm-panel{width:min(360px,54vw);gap:8px}
+ #startMenu .sm-eyebrow{font-size:10px}
+ #startMenu .sm-title{font-size:22px}
+ #startMenu .sm-prompt{font-size:12.5px;margin:-2px 0 0}
+ #startMenu .sm-opts{gap:7px}
+ #startMenu .sm-btn{padding:8px 12px 8px 14px;gap:10px;border-radius:9px}
+ #startMenu .sm-btn .sm-label{font-size:14.5px}
+ #startMenu .sm-btn .sm-sub{font-size:11px}
+ #startMenu .sm-foot{font-size:10.5px}
+}
+</style>
+</head><body class="menu-open">
+<canvas id="scene"></canvas>
+<div id="loading">Building the 3D model…</div>
+<div id="startMenu" role="dialog" aria-modal="true" aria-labelledby="smTitle">
+ <div class="sm-panel">
+  <div class="sm-eyebrow">Habitat for Humanity · Sheet A101</div>
+  <h2 id="smTitle" class="sm-title">Habitat DIY Center</h2>
+  <p class="sm-prompt">Choose how you would like to explore the space:</p>
+  <div class="sm-opts" role="listbox" aria-label="Start mode">
+   <button id="startTourBtn" class="sm-btn selected" type="button" role="option" aria-selected="true">
+    <span class="sm-arrow" aria-hidden="true">▶</span>
+    <span class="sm-copy">
+     <span class="sm-label">Guided Tour</span>
+     <span class="sm-sub">Follow a 16-stop narrated walkthrough of every room</span>
+    </span>
+   </button>
+   <button id="startRoamBtn" class="sm-btn" type="button" role="option" aria-selected="false">
+    <span class="sm-arrow" aria-hidden="true">▶</span>
+    <span class="sm-copy">
+     <span class="sm-label">Free Roam</span>
+     <span class="sm-sub">Explore at your own pace with keyboard, touch, or controller</span>
+    </span>
+   </button>
+  </div>
+  <div class="sm-foot">
+   <span class="mouse-only">Click or use <kbd>↑</kbd><kbd>↓</kbd> + <kbd>Enter</kbd> · Controller <kbd>A</kbd></span>
+   <span class="touch-only">Tap an option to begin</span>
+  </div>
+  <button id="steamBtn" type="button" hidden><svg viewBox="0 0 24 16" aria-hidden="true"><path d="M6.2 1h11.6c2.3 0 3.7 1.7 4.2 4l1 5.4c.5 2.600-.8 4.600-2.800 4.600-1.500 0-2.500-1-3.300-2.300l-.7-1.200H7.800l-.7 1.200C6.300 14 5.300 15 3.800 15 1.800 15 .5 13 1 10.400L2 5c.5-2.300 1.900-4 4.200-4z"/><circle cx="8" cy="6" r="1.900"/><circle cx="16" cy="6" r="1.900"/></svg><span class="st-label">Connect Steam Controller</span></button>
+  <p id="steamNote" role="status" hidden></p>
+ </div>
+</div>
+<div id="cross"></div>
+<div id="doorCue" hidden>Click to open / close door</div>
+<div id="labels" hidden></div>
+<header id="head" class="hud"><h1>Habitat DIY Center</h1><p>1st floor plan, sheet A101 · walk-through</p></header>
+<div id="acts"><select id="goto" aria-label="Go to a room"></select><button id="mode">Overview</button></div>
+<div id="tag" class="hud"><i></i><div><div id="room">Lobby 100</div><div id="roomsf">194 sq ft</div></div></div>
+<div id="mapbox" class="hud"><canvas id="map"></canvas><small>Tap the plan to jump there</small></div>
+<div id="hint"><b>Walk the first floor</b>
+ <span class="mouse-only">Click and drag (or click to lock the mouse) to look. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, <kbd>Shift</kbd> to run, <kbd>M</kbd> for overview, <kbd>T</kbd> to change the time of day, <kbd>L</kbd> for the lights. Click any door to open or close it, connect a game controller, or press Guided tour.</span>
+ <span class="touch-only">Use the left thumbstick to walk, drag the right side to look, and tap Door to open or close doors.</span></div>
+<div id="toast" class="hud" hidden></div>
+<div id="mCtrl" aria-label="Touch movement controls">
+ <div id="mJoy" aria-label="Move thumbstick"><span class="lr l">◀</span><span class="lr r">▶</span><div id="mKnob"></div></div>
+ <div id="mLookHint">Drag here to look</div>
+ <div id="mActs">
+  <button id="mDoor" type="button">Door</button>
+  <button id="mRun" type="button" aria-pressed="false">Run</button>
+  <button id="mLevel" type="button">Level</button>
+  <button id="mMapTgl" type="button" aria-pressed="false">Map</button>
+ </div>
+</div>
+<div id="rotateOverlay" role="dialog" aria-modal="true" aria-label="Rotate device to landscape">
+ <div class="rot-icon" aria-hidden="true"></div>
+ <h2>Rotate to Landscape</h2>
+ <p>This 3D walkthrough works best sideways with on-screen thumbstick controls.</p>
+ <button id="rotLock" class="rot-btn" type="button">Enter Landscape</button>
+ <button id="rotSkip" class="rot-skip" type="button">Continue in portrait</button>
+</div>
+
+<noscript><div style="position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#12365f;color:#fff;padding:24px;text-align:center;font:600 16px/1.5 system-ui,sans-serif">Please enable JavaScript and open this file in Chrome, Edge, Safari, or Firefox to view the 3D walkthrough.</div></noscript>
+<script src="../src/vendor/three.min.js"></script>
+<script src="../src/js/plan.js"></script>
+<script src="js/logo.js"></script>
+<script src="js/kit.js"></script>
+<script src="js/export.js"></script>
+<script src="js/radiance.js"></script>
+<script src="js/render.js"></script>
+<script src="js/alley.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/furniture.js"></script>
+<script src="js/public.js"></script>
+<script src="js/offices.js"></script>
+<script src="js/kitchen.js"></script>
+<script src="js/workshop.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/room105.js"></script>
+<script src="js/room104.js"></script>
+<script src="js/room102.js"></script>
+<script src="../src/js/steam.js"></script>
+<script src="js/app.js"></script>
+</body></html>

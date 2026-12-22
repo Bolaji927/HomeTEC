@@ -1,9 +1,10 @@
-// Bundles src/ into the standalone index.html: every <script src="..."> is inlined, so the page opens offline with a double-click.
-// Usage: node build.mjs
+// Bundles src/ and the building packed by Blender into the standalone index.html, so the page opens offline with a double-click.
+// Usage: node build.mjs      (blender/make.sh rebuilds the building itself)
 import { readFileSync, writeFileSync } from 'node:fs';
-const src = new URL('./src/', import.meta.url), page = 'DIY-Center-Walkthrough.html';
-const html = readFileSync(new URL(page, src), 'utf8').replace(/<script src="([^"]+)"><\/script>/g, (_, file) =>
+const src = new URL('./src/', import.meta.url), page = 'DIY-Center-Walkthrough.html', data = readFileSync(new URL('data/hometec.bin', src)).toString('base64');
+let html = readFileSync(new URL(page, src), 'utf8').replace(/<script src="([^"]+)"><\/script>/g, (_, file) =>
   `<script>/* ${file} */\n${readFileSync(new URL(file, src), 'utf8').replace(/<\/script/gi, '<\\/script').trimEnd()}\n</script>`);
 if (/<script src=/.test(html)) throw new Error('a script was left out of the bundle');
+html = html.replace('id="hometec">DATA<', () => `id="hometec">${data}<`);
 writeFileSync(new URL('./index.html', import.meta.url), html);
-console.log(`index.html  ${(html.length / 1024).toFixed(0)} kB`);
+console.log(`index.html  ${(html.length / 1048576).toFixed(1)} MB`);

@@ -1,9 +1,9 @@
-/* Baked global illumination and reflections. The light in every room was path-traced offline (tools/bake.mjs) into a 3D grid and a floor map;
-   this file mixes those layers for the chosen time of day and feeds them, with one reflection probe per room, into every surface of the model. */
+/* Baked light and reflections. Blender's Cycles worked out the light on every wall, floor, ceiling and cabinet (the light page), and a 3D grid holds the light in
+   the air for everything that can move. This file mixes the layers for the chosen time of day and feeds them, with one reflection probe per room, into every surface. */
 window.HT = window.HT || {};
-HT.createRadiance = ({ THREE, renderer, scene, sun, suns, touch }) => {
-  const DATA = window.HT_LIGHT; if (!DATA || /[?&]plain=1/.test(location.search)) return null;
-  const NX = 256, NY = 20, NZ = 136, N = NX * NY * NZ, ORG = new THREE.Vector3(-12, -2.7, 0), SIZE = new THREE.Vector3(128, 15, 68), FW = 1024, FH = 544, L = 4;
+HT.createRadiance = ({ THREE, renderer, scene, sun, suns, touch, files }) => {
+  let DATA = null;
+  const NX = 256, NY = 20, NZ = 136, N = NX * NY * NZ, ORG = new THREE.Vector3(-12, -2.7, 0), SIZE = new THREE.Vector3(128, 15, 68), L = 4;
   const lum = (r, g, b) => r * 0.2126 + g * 0.7152 + b * 0.0722;
 
   // ---------- times of day: how strongly each baked layer counts (lamps, sky, midday sun, evening sun) and what the world outside looks like ----------
@@ -13,21 +13,29 @@ HT.createRadiance = ({ THREE, renderer, scene, sun, suns, touch }) => {
     night: { sun: 0, power: 0.012, tint: [0.55, 0.72, 1.25], layers: [[0.2, 0.2, 0.2], [0.010, 0.014, 0.027], [0.006, 0.009, 0.018], [0, 0, 0]], hemi: [0x5d7399, 0x1c2027, 0.055], env: 0.035, out: 3.2, haze: 0.0009, sky: [[0.020, 0.028, 0.050], [0.004, 0.007, 0.018], [0.030, 0.036, 0.055]], fog: 0x1b2433, stars: 1 } };
 
   // ---------- unpacking ----------
-  const bytes = (b64, type) => new Promise((ok, no) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); ok(g.getImageData(0, 0, c.width, c.height).data); }; i.onerror = no; i.src = `data:image/${type};base64,` + b64; });
-  const loaded = {}; const load = v => loaded[v] || (loaded[v] = Promise.all([bytes(DATA.valid[v], 'png'), ...DATA.vol[v].map(b => bytes(b, 'webp')), ...DATA.dir[v].map(b => bytes(b, 'webp')), ...DATA.floor[v].map(b => bytes(b, 'webp'))]).then(a => ({ valid: a[0], vol: a.slice(1, 5), dir: a.slice(5, 9), floor: a.slice(9, 13) })));
+  const bytes = async name => { const b = await files.picture(name), c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); b.close(); return g.getImageData(0, 0, c.width, c.height).data; };
+  const four = [0, 1, 2, 3], loaded = {}, load = v => loaded[v] || (loaded[v] = Promise.all([bytes(`vol_${v}_ok`), ...four.map(l => bytes(`vol_${v}${l}`)), ...four.map(l => bytes(`dir_${v}${l}`))]).then(a => ({ valid: a[0], vol: a.slice(1, 5), dir: a.slice(5, 9) })));
   const f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer), half = x => { if (!(x > 6.2e-5)) return 0; f32[0] = x; return ((u32[0] >> 13) - 0x1c000) & 0x7fff; };
   const at = new Uint32Array(N); { let i = 0; for (let z = 0; z < NZ; z++) for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++, i++) at[i] = ((Math.floor(y / 5) * NZ + z) * NX * 5 + (y % 5) * NX + x) * 4; }
   const sq = new Float32Array(256).map((_, i) => (i / 255) ** 2);
   const t3 = (data, type) => { const t = new THREE.DataTexture3D(data, NX, NY, NZ); t.format = THREE.RGBAFormat; t.type = type; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
   // one mixed set of textures for a time of day, lamp setting and furniture setting
   const mix = (src, w) => { const c = new Float32Array(N * 7), ok = src.valid;   // rgb, direction x brightness, valid
-    for (let i = 0; i < N; i++) { const a = at[i], o = i * 7; let r = 0, g = 0, b = 0, dx = 0, dy = 0, dz = 0; for (let l = 0; l < L; l++) { const k = w[l], s = DATA.scaleV[l]; if (!k[0]) continue; const v = src.vol[l], d = src.dir[l], R = sq[v[a]] * s * k[0], G = sq[v[a + 1]] * s * k[1], B = sq[v[a + 2]] * s * k[2], y = lum(R, G, B) / 127.5; r += R; g += G; b += B; dx += (d[a] - 127.5) * y; dy += (d[a + 1] - 127.5) * y; dz += (d[a + 2] - 127.5) * y; } c[o] = r; c[o + 1] = g; c[o + 2] = b; c[o + 3] = dx; c[o + 4] = dy; c[o + 5] = dz; c[o + 6] = ok[a] > 127 ? 1 : 0; }
+    for (let i = 0; i < N; i++) { const a = at[i], o = i * 7; let r = 0, g = 0, b = 0, dx = 0, dy = 0, dz = 0; for (let l = 0; l < L; l++) { const k = w[l], s = DATA.vol[l]; if (!k[0]) continue; const v = src.vol[l], d = src.dir[l], R = sq[v[a]] * s * k[0], G = sq[v[a + 1]] * s * k[1], B = sq[v[a + 2]] * s * k[2], y = lum(R, G, B) / 127.5; r += R; g += G; b += B; dx += (d[a] - 127.5) * y; dy += (d[a + 1] - 127.5) * y; dz += (d[a + 2] - 127.5) * y; } c[o] = r; c[o + 1] = g; c[o + 2] = b; c[o + 3] = dx; c[o + 4] = dy; c[o + 5] = dz; c[o + 6] = ok[a] > 127 ? 1 : 0; }
     // even out storage steps between neighbouring cells of the same room
     const V = new Uint16Array(N * 4), D = new Uint8Array(N * 4), P = new Float32Array(N * 3), st = [7, -7, NX * 7, -NX * 7, NX * NY * 7, -NX * NY * 7], s = new Float32Array(6);
     for (let i = 0; i < N; i++) { const o = i * 7, v = c[o + 6]; let n = 2; for (let k = 0; k < 6; k++) s[k] = c[o + k] * 2; if (v) for (let q = 0; q < 6; q++) { const p = o + st[q]; if (p >= 0 && p < c.length && c[p + 6]) { n++; for (let k = 0; k < 6; k++) s[k] += c[p + k]; } }
       const W = v ? 1 : 0.004, r = s[0] / n, g = s[1] / n, b = s[2] / n, y = Math.max(1e-6, lum(r, g, b)) * n, j = i * 4; P[i * 3] = r; P[i * 3 + 1] = g; P[i * 3 + 2] = b; V[j] = half(r * W); V[j + 1] = half(g * W); V[j + 2] = half(b * W); V[j + 3] = half(W); for (let k = 0; k < 3; k++) D[j + k] = Math.max(0, Math.min(255, s[3 + k] / y * W * 127.5 + 128)); D[j + 3] = 255; }
-    const F = new Uint16Array(FW * FH * 4); for (let i = 0; i < FW * FH; i++) { let r = 0, g = 0, b = 0; for (let l = 0; l < L; l++) { const k = w[l], q = DATA.scaleF[l], f = src.floor[l]; if (!k[0]) continue; r += sq[f[i * 4]] * q * k[0]; g += sq[f[i * 4 + 1]] * q * k[1]; b += sq[f[i * 4 + 2]] * q * k[2]; } F[i * 4] = half(r); F[i * 4 + 1] = half(g); F[i * 4 + 2] = half(b); F[i * 4 + 3] = 0x3c00; }
-    const fl = new THREE.DataTexture(F, FW, FH, THREE.RGBAFormat, THREE.HalfFloatType); fl.minFilter = fl.magFilter = THREE.LinearFilter; fl.needsUpdate = true; return { vol: t3(V, THREE.HalfFloatType), dir: t3(D, THREE.UnsignedByteType), floor: fl, cpu: P, valid: c }; };
+    return { vol: t3(V, THREE.HalfFloatType), dir: t3(D, THREE.UnsignedByteType), cpu: P, valid: c }; };
+
+  // ---------- the light page: four pictures added up on the graphics card into one ----------
+  let page = null, pageKey = ''; const pageMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t0: { value: null }, t1: { value: null }, t2: { value: null }, t3: { value: null }, k: { value: four.map(() => new THREE.Vector3()) } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'varying vec2 v; uniform sampler2D t0, t1, t2, t3; uniform vec3 k[4]; vec3 s(vec4 c){ return c.rgb * c.rgb; } void main(){ gl_FragColor = vec4(s(texture2D(t0, v)) * k[0] + s(texture2D(t1, v)) * k[1] + s(texture2D(t2, v)) * k[2] + s(texture2D(t3, v)) * k[3], 1.0); }' });
+  const black = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat); black.needsUpdate = true;
+  const drawPage = async (v, w, key, live) => { if (key === pageKey) return; const pics = await Promise.all(four.map(l => w[l][0] ? files.picture(`lm_${v}${l}`) : null)); if (!live()) { pics.forEach(b => b && b.close()); return; }
+    if (!page) { const q = touch ? 2 : 1; page = new THREE.WebGLRenderTarget(DATA.w / q, DATA.h / q, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false }); U.gPage.value = page.texture; }
+    const ts = pics.map((b, l) => { pageMat.uniforms.k.value[l].fromArray(w[l]).multiplyScalar(DATA.scale[l]); if (!b) return pageMat.uniforms['t' + l].value = black; const t = new THREE.Texture(b); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return pageMat.uniforms['t' + l].value = t; });
+    const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; quad.material = pageMat; renderer.setRenderTarget(page); renderer.render(qs, qc); renderer.setRenderTarget(null); renderer.toneMapping = tm; ts.forEach((t, l) => { if (t !== black) t.dispose(); if (pics[l]) pics[l].close(); }); pageKey = key; };
 
   // ---------- rooms: a box for each, so reflections line up with the real walls ----------
   const R = (g, x0, z0, x1, z1, y1 = 9, y0 = 0, p) => ({ g, box: [x0, y0, z0, x1, y1, z1], sub: [x0, z0, x1, z1], p: p || [(x0 + x1) / 2, 5.2, (z0 + z1) / 2] });
@@ -49,10 +57,10 @@ HT.createRadiance = ({ THREE, renderer, scene, sun, suns, touch }) => {
 
   // ---------- shared shader inputs ----------
   const CW = 256, CH_ = 640, COLS = 8, ROWS = Math.ceil(NP / COLS), AW = CW * COLS, AH = CH_ * ROWS, v4 = a => new THREE.Vector4(...a);
-  const U = { gVol: { value: null }, gDir: { value: null }, gFloor: { value: null }, gMap: { value: mapT }, gNoise: { value: noise }, gProbe: { value: null }, gPlane: { value: null }, gPlaneM: { value: new THREE.Matrix4() }, gPlaneS: { value: new THREE.Vector4(1, 1, 1, 0) },
+  const U = { gVol: { value: null }, gDir: { value: null }, gPage: { value: null }, gPageS: { value: new THREE.Vector2(1, 1) }, gMap: { value: mapT }, gNoise: { value: noise }, gProbe: { value: null }, gPlane: { value: null }, gPlaneM: { value: new THREE.Matrix4() }, gPlaneS: { value: new THREE.Vector4(1, 1, 1, 0) },
     gPos: { value: ZONES.map(r => v4([...r.p, 0])) }, gMin: { value: ZONES.map(r => v4([r.box[0], r.box[1], r.box[2], 0])) }, gMax: { value: ZONES.map(r => v4([r.box[3], r.box[4], r.box[5], 0])) }, gMode: { value: new THREE.Vector4(0, 0, 1, 1) }, gSunSoft: { value: new THREE.Vector4(1, 1, 1, 0) }, gLit: { value: 1 } };   // gMode: probes on, planar pass, outdoor reflections, small self-lit prints
   const GLSL = `
-    uniform highp sampler3D gVol, gDir; uniform highp sampler2D gFloor, gMap, gNoise, gProbe, gPlane; uniform mat4 gPlaneM; uniform float gLit; uniform vec4 gPlaneS, gMode, gPos[${NP}], gMin[${NP}], gMax[${NP}]; varying highp vec3 vWP;
+    uniform highp sampler3D gVol, gDir; uniform highp sampler2D gPage, gMap, gNoise, gProbe, gPlane; uniform mat4 gPlaneM; uniform float gLit; uniform vec4 gPlaneS, gMode, gPos[${NP}], gMin[${NP}], gMax[${NP}]; uniform vec2 gPageS; varying highp vec3 vWP; varying vec3 vTint, vRM; varying highp vec2 vPage;
     vec4 gZone(vec3 p){ if (p.y > 12.75 || p.x < -12.0 || p.z < 0.0 || p.x > 115.6 || p.z > 68.0) return vec4(0.0); return texture2D(gMap, (p.xz - vec2(-12.0, 0.0)) / vec2(128.0, 68.0)); }
     void gFetch(vec3 p, out vec3 c, out vec3 d){ vec3 u = (p - vec3(-12.0, -2.7, 0.0)) / vec3(128.0, 15.0, 68.0); vec4 a = texture(gVol, u); c = a.rgb / a.a; d = (texture(gDir, u).xyz - 0.50196) * 2.0 / a.a; float l = length(d); if (l > 0.97) d *= 0.97 / l; }
     float gShape(vec3 d, vec3 n){ float r = length(d); if (r < 0.01) return 1.0; float q = 0.5 + 0.5 * dot(d, n) / r, p = 1.0 + 2.0 * r, a = (1.0 - r) / (1.0 + r); return a + (1.0 - a) * (p + 1.0) * pow(q, p); }
@@ -70,19 +78,31 @@ HT.createRadiance = ({ THREE, renderer, scene, sun, suns, touch }) => {
     vec2 pen = max(gSunSoft.xy * gSunSoft.z * (c.z - zb / nb) * gSunSoft.w, 1.1 / shadowMapSize); float s = 0.0; for (int i = 0; i < 24; i++) { float r = sqrt((float(i) + 0.5) / 24.0), a = a0 + float(i) * 2.3999632; s += step(c.z, unpackRGBAToDepth(texture2D(shadowMap, c.xy + vec2(cos(a), sin(a)) * r * pen))); } return s / 24.0; }`;
   const fixShadow = src => { const i = src.indexOf('float getShadow('), j = src.indexOf('vec2 cubeToUV('); return src.slice(0, i) + SHADOW + '\n' + src.slice(j); };
   const patch = shader => { Object.assign(shader.uniforms, U);
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying highp vec3 vWP;').replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint, rm; attribute vec2 lm; varying highp vec3 vWP; varying vec3 vTint, vRM; varying highp vec2 vPage;').replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vTint = tint.rgb * 4.0; vRM = vec3(rm.r * 2.0, rm.g, rm.b); vPage = lm.x > 0.999 ? vec2(-1.0) : lm * 8191.875;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + GLSL).replace('#include <shadowmap_pars_fragment>', '#ifdef USE_SHADOWMAP\n' + fixShadow(THREE.ShaderChunk.shadowmap_pars_fragment).replace(/^#ifdef USE_SHADOWMAP/, '') + '\n')
+      // colour, roughness and metalness travel with the shape, so hundreds of parts can share one surface; scanned surfaces keep roughness in the blue of their relief picture
+      .replace('#include <color_fragment>', 'diffuseColor.rgb *= vTint;')
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = vRM.x;
+        #ifdef PACKED
+          vec3 gRel = texture2D(normalMap, vUv).xyz; roughnessFactor *= gRel.z;
+        #endif
+        roughnessFactor = clamp(roughnessFactor, 0.03, 1.0);`).replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;')
+      .replace('#include <normal_fragment_maps>', `#ifdef PACKED
+          vec3 mapN = vec3(gRel.xy * 2.0 - 1.0, 0.0); mapN.z = sqrt(max(1.0 - dot(mapN.xy, mapN.xy), 0.05)); mapN.xy *= normalScale; normal = perturbNormal2Arb(-vViewPosition, normal, mapN, faceDirection);
+        #else
+          #include <normal_fragment_maps>
+        #endif`)
       .replace('#include <lights_physical_fragment>', `vec3 gN = inverseTransformDirection(normal, viewMatrix), gG = inverseTransformDirection(geometryNormal, viewMatrix); vec4 gz = gZone(vWP + gG * 0.35); bool gIn = gz.a > 0.5;
-        if (gIn) { vec2 q = abs(gG.y) > 0.6 ? vWP.xz : abs(gG.x) > 0.6 ? vWP.zy : vWP.xy; vec4 s = texture2D(gNoise, q * 0.043), t = texture2D(gNoise, q * 0.31 + 0.37); float k = smoothstep(0.03, 0.2, roughnessFactor) * (gG.y < -0.7 ? 0.25 : 1.0); roughnessFactor *= 1.0 + k * ((s.r - 0.5) * 0.55 + (t.g - 0.5) * 0.5); diffuseColor.rgb *= 1.0 + ((s.b - 0.5) * 0.09 + (t.a - 0.5) * 0.05) * k; }
+        if (gIn) { vec2 q = abs(gG.y) > 0.6 ? vWP.xz : abs(gG.x) > 0.6 ? vWP.zy : vWP.xy; vec4 s = texture2D(gNoise, q * 0.043), t = texture2D(gNoise, q * 0.31 + 0.37); float k = smoothstep(0.03, 0.2, roughnessFactor) * (gG.y < -0.7 ? 0.25 : 1.0); roughnessFactor *= 1.0 + k * ((s.r - 0.5) * 0.35 + (t.g - 0.5) * 0.3); diffuseColor.rgb *= 1.0 + ((s.b - 0.5) * 0.03 + (t.a - 0.5) * 0.02) * k; }
         #include <lights_physical_fragment>`)
       .replace('#include <lights_fragment_maps>', `
         #ifdef SELF_LIT
           totalEmissiveRadiance *= gLit;
         #endif
         vec3 gC, gD; vec3 gView = inverseTransformDirection(geometry.viewDir, viewMatrix);
-        if (gIn) { gFetch(vWP + gG * mix(0.46, 0.32, abs(gG.y)), gC, gD); vec3 e = gC * gShape(gD, gN); bool up = gG.y > 0.95 && vWP.y > -0.05 && vWP.y < 0.1;
-          if (up) { vec2 f = (vWP.xz + vec2(12.0, 0.0)) / vec2(128.0, 68.0); e = texture2D(gFloor, f).rgb * clamp(gShape(gD, gN) / gShape(gD, gG), 0.6, 1.5); }
-          irradiance = vec3(0.0); iblIrradiance = e * PI; vec3 r = reflect(-gView, gN); r = normalize(mix(r, gN, pow2(material.specularRoughness) * 0.6)); radiance = gReflect(gz, vWP, r, material.specularRoughness, gC, gD);
+        if (gIn) { gFetch(vWP + gG * mix(0.46, 0.32, abs(gG.y)), gC, gD); vec3 e; bool up = gG.y > 0.95 && vWP.y > -0.05 && vWP.y < 0.1; float gOc = vRM.z;
+          if (vPage.x >= 0.0) e = texture2D(gPage, vPage / gPageS).rgb * clamp(gShape(gD, gN) / gShape(gD, gG), 0.6, 1.5); else e = gC * gShape(gD, gN) * gOc;
+          irradiance = vec3(0.0); iblIrradiance = e * PI; vec3 r = reflect(-gView, gN); r = normalize(mix(r, gN, pow2(material.specularRoughness) * 0.6)); radiance = gReflect(gz, vWP, r, material.specularRoughness, gC, gD) * mix(gOc, 1.0, 0.35);
           if (up && gMode.x > 0.5) { float ok; vec3 m = gFloorView(vWP, gN, material.specularRoughness, ok); radiance = mix(radiance, m, ok); }
           #ifdef CLEARCOAT
             clearcoatRadiance = gReflect(gz, vWP, reflect(-gView, gG), material.clearcoatRoughness, gC, gD);
@@ -101,7 +121,7 @@ HT.createRadiance = ({ THREE, renderer, scene, sun, suns, touch }) => {
           #endif
         }`)
       .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0.0, 60.0);   // a sun glint on polished steel can overflow the picture format\n#include <tonemapping_fragment>').replace('#include <premultiplied_alpha_fragment>', 'if (gMode.y > 0.5 && diffuseColor.a > 0.99) gl_FragColor.a = max(vWP.y, 0.0);\n#include <premultiplied_alpha_fragment>'); };
-  const attach = root => { const seen = new Set(); root.traverse(o => (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (!m || seen.has(m) || !m.isMeshStandardMaterial) return; seen.add(m); if (m.emissiveMap && m.emissiveIntensity < 0.25) m.defines.SELF_LIT_PRINT = ''; else if (m.emissive.r + m.emissive.g + m.emissive.b > 0) m.defines.SELF_LIT = ''; m.onBeforeCompile = patch; m.needsUpdate = true; })); return seen; };
+  const attach = root => { const seen = new Set(); root.traverse(o => (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (!m || seen.has(m) || !m.isMeshStandardMaterial) return; seen.add(m); if (m.emissiveMap && m.emissiveIntensity < 0.25) m.defines.SELF_LIT_PRINT = ''; else if (m.emissive.r + m.emissive.g + m.emissive.b > 0) m.defines.SELF_LIT = ''; if (m.userData.pack) m.defines.PACKED = ''; m.onBeforeCompile = patch; m.needsUpdate = true; })); return seen; };
 
   // ---------- reflection probes: each room photographed once per lighting state, stored at six levels of blur ----------
   const cubeS = touch ? 128 : 256; let cube = null, cam6 = null; const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), qs = new THREE.Scene(), qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; qs.add(quad);
@@ -123,10 +143,12 @@ HT.createRadiance = ({ THREE, renderer, scene, sun, suns, touch }) => {
   const fitSun = () => { const t = TIMES[time], s = suns[t.sun], c = sun.shadow.camera, d = new THREE.Vector3(...s.dir), tg = new THREE.Vector3(56, 2, 33); sun.target.position.copy(tg); sun.position.copy(tg).addScaledVector(d, 170); sun.target.updateMatrixWorld(); sun.updateMatrixWorld(); const m = new THREE.Matrix4().lookAt(sun.position, tg, new THREE.Vector3(0, 1, 0)); m.setPosition(sun.position); m.invert(); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const v = new THREE.Vector3();
     for (let i = 0; i < 8; i++) { v.set(i & 1 ? 146 : -14, i & 2 ? 15 : -3.1, i & 4 ? 72 : -3).applyMatrix4(m); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); } Object.assign(c, { left: x0, right: x1, bottom: y0, top: y1, near: 20, far: 300 }); c.updateProjectionMatrix(); sun.shadow.bias = -0.00022; sun.shadow.normalBias = 0.04; const k = t.tint || [1, 1, 1]; sun.color.setRGB(s.color[0] * k[0], s.color[1] * k[1], s.color[2] * k[2]); sun.intensity = s.power * t.power; U.gSunSoft.value.set(1 / (x1 - x0), 1 / (y1 - y0), 0.03, 280); renderer.shadowMap.needsUpdate = true; };
   // mixes the light (if this combination has not been used yet), then makes it current. `world` lets the stage recolour sky, lamps and fog before the probes are taken
-  let job = 0; const apply = async world => { const me = ++job, key = [time, lamps, variant].join(), src = await load(variant); if (me !== job) return; let S = cache.get(key), fresh = !S; if (fresh) { const w = TIMES[time].layers.map(k => k.slice()); if (!lamps) { w[0] = [0.010, 0.010, 0.011]; if (time === 'night') w[1] = w[1].map(k => k * 2.6); } S = mix(src, w); cache.set(key, S); }
-    cur = S; U.gVol.value = S.vol; U.gDir.value = S.dir; U.gFloor.value = S.floor; U.gMode.value.z = TIMES[time].env; U.gMode.value.w = time === 'night' ? 0.12 : 1; fitSun(); world && world(TIMES[time], lamps); if (fresh) shoot(S); U.gProbe.value = S.atlas.texture;
-    if (cache.size > 4) { const k = cache.keys().next().value, o = cache.get(k); if (o !== S) { [o.vol, o.dir, o.floor, o.atlas].forEach(t => t.dispose()); cache.delete(k); } } };
+  const layersFor = () => { const w = TIMES[time].layers.map(k => k.slice()); if (!lamps) { w[0] = [0.010, 0.010, 0.011]; if (time === 'night') w[1] = w[1].map(k => k * 2.6); } return w; };
+  let job = 0; const apply = async world => { const me = ++job, key = [time, lamps, variant].join(), src = await load(variant); if (me !== job) return; let S = cache.get(key), fresh = !S; if (fresh) { S = mix(src, layersFor()); cache.set(key, S); }
+    await drawPage(variant, layersFor(), key, () => me === job); if (me !== job) return;
+    cur = S; U.gVol.value = S.vol; U.gDir.value = S.dir; U.gMode.value.z = TIMES[time].env; U.gMode.value.w = time === 'night' ? 0.12 : 1; fitSun(); world && world(TIMES[time], lamps); if (fresh) shoot(S); U.gProbe.value = S.atlas.texture;
+    if (cache.size > 4) { const k = cache.keys().next().value, o = cache.get(k); if (o !== S) { [o.vol, o.dir, o.atlas].forEach(t => t.dispose()); cache.delete(k); } } };
   // how bright it is around a point, for the eye to adjust to; below zero when outside the building
   const f = new THREE.Vector3(), around = (p, dir) => { if (!cur) return -1; let s = 0, n = 0; [[0, 2], [5, 1.4], [11, 1], [18, 0.6]].forEach(([d, w]) => { f.copy(dir).multiplyScalar(d).add(p); f.y = Math.max(1, Math.min(8, f.y)); const v = local(cur, f.x, f.y, f.z); if (v >= 0 && f.x < 113.5) { s += Math.log(v + 1e-4) * w; n += w; } else if (!d) { s = -1; n = -1; } }); return n > 0 ? Math.exp(s / n) : -1; };
-  return { U, TIMES, load, attach, apply, around, ZONES, get time() { return time; }, get lamps() { return lamps; }, set: o => { if (o.time) time = o.time; if (o.lamps !== undefined) lamps = o.lamps; if (o.variant !== undefined) variant = o.variant; }, reshoot: () => cur && shoot(cur) };
+  return { U, TIMES, load, init: d => { DATA = d; U.gPageS.value.set(d.w, d.h); }, attach, apply, around, ZONES, get time() { return time; }, get lamps() { return lamps; }, set: o => { if (o.time) time = o.time; if (o.lamps !== undefined) lamps = o.lamps; if (o.variant !== undefined) variant = o.variant; }, reshoot: () => cur && shoot(cur) };
 };

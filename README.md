@@ -4,31 +4,38 @@ Interactive first-floor 3D walkthrough for the **Habitat for Humanity of Metro L
 
 ## Files
 
-- [`index.html`](index.html): the **standalone offline bundle**, built from `src/`. Double-click it to open in any modern browser, or host it with GitHub Pages. Don't edit it by hand.
-- [`src/DIY-Center-Walkthrough.html`](src/DIY-Center-Walkthrough.html): page shell and styles. It opens directly from disk too, no server needed.
-- [`src/js/`](src/js): the source.
-  - `plan.js`, `logo.js`: floor-plan data and the Home TEC sign artwork
-  - `kit.js`: modelling kit (rounded boxes, lathes, swept tubes, cushions, shells), procedural surfaces and the material palette
-  - `radiance.js`: the baked light and reflections: mixes the layers in `light.js` for the chosen time of day and applies them to every surface, one reflection probe per room, soft sun shadows
-  - `light.js`: the baked light itself, written by `tools/bake.mjs`. Don't edit it by hand
-  - `render.js`: renderer, sky, mirrored floors, light shafts, ambient occlusion, bloom, exposure and tone mapping
-  - `alley.js`: Columbia Street, the parking lot, neighbouring buildings, cars, poles and trees outside
-  - `shell.js`: facade, walls, doors, stairs, lift, ceilings and signs
-  - `furniture.js`: shared furniture, tools and plants
-  - `public.js`, `offices.js`, `kitchen.js`, `workshop.js`, `storage.js`, `room102.js`, `room104.js`, `room105.js`: the rooms
-  - `steam.js`: Steam Controller support (direct WebHID link, and button order for the Linux driver)
-  - `app.js`: collision, controls, HUD, minimap, guided tour and the frame loop
-- [`build.mjs`](build.mjs): run `node build.mjs` after changing anything in `src/` to rebuild `index.html`. No packages to install.
+- [`index.html`](index.html): the **standalone offline bundle**. Double-click it to open in Chrome, Edge, Firefox or Safari (2024 or newer), or host it with GitHub Pages. Don't edit it by hand.
+- [`src/`](src): the web page.
+  - `DIY-Center-Walkthrough.html`: page shell and styles
+  - `js/plan.js`: floor-plan data
+  - `js/world.js`: unpacks the building that Blender made and puts it on the stage
+  - `js/radiance.js`: applies the baked light and reflections for the chosen time of day, one reflection probe per room, soft sun shadows
+  - `js/render.js`: renderer, sky, mirrored floors, light shafts, contact shading, bloom, exposure and film response (AgX, the same as Blender)
+  - `js/steam.js`: Steam Controller support (direct WebHID link, and button order for the Linux driver)
+  - `js/app.js`: collision, controls, HUD, minimap, guided tour and the frame loop
+  - `data/hometec.bin`: the finished building (shapes, surfaces and light), written by Blender
+- [`build.mjs`](build.mjs): run `node build.mjs` after changing the web page to rebuild `index.html`. No packages to install.
+- [`blender/`](blender): how the building is made. `blender/make.sh` runs every step in order:
+  1. `polyhaven.mjs` downloads the scanned models and materials, `1_export.mjs` reads the layout from `blueprint/`
+  2. `0_models.py` makes the furniture, plants and tools, `2_textures.py` the surfaces
+  3. `3_build.py` puts the building together as `blender/work/hometec.blend`, which you can open and look around in Blender. `replace.py` says which model stands where
+  4. `4_light.py` and `4_volume.py` work out the light in every room with Cycles, Blender's renderer, and a small light tracer
+  5. `5_finish_light.py` and `6_export.py` clean it and pack it for the web
+  - `still.py` renders single high-quality pictures
+- [`blueprint/`](blueprint): the layout. Every wall, counter, shelf and piece of furniture is placed here in code, so this is where to move things. Run `blender/make.sh 1` afterwards.
 
-- [`tools/`](tools): `bake.mjs` and `bake.cpp`, the path tracer that computes the light in every room. Needed only after moving walls, furniture or lamps: run `node build.mjs`, then `node tools/bake.mjs`, then `node build.mjs` again. Needs Linux, g++ and Chromium, and takes about 15 minutes on a 16-thread processor.
+`make.sh` needs Linux, Blender 5.3, node, g++, ffmpeg and Chromium, and takes about an hour on a desktop graphics card. It is only needed after changing the building itself.
 
 Add `?post=0` to the address to turn off the screen effects on a slow computer. Touch devices skip them automatically, and a computer that cannot keep up drops mirrored floors, light shafts and contact shading by itself.
+
+Scanned models and materials are from [Poly Haven](https://polyhaven.com) (CC0, free for any use).
 
 ## Features
 
 - **Transparent Title Screen**: Layered over the live 3D front entrance and exterior **Habitat for Humanity | Home TEC** sign, letting visitors choose **Guided Tour** or **Free Roam**.
 - **16-Stop Guided Tour**: Zero-backtrack clockwise walkthrough covering the Lobby, Collaborative Room 101, Coffee Bar & original overhead skylight, Storage 107, IT/AV 107A, Restrooms 109–112, Warming Kitchen 113, Offices 115–120, Open Office 121, Classrooms 102–105, and Corridor 106 (8 s single-angle stops, 5 s multi-angle views, enlarged Pause/Resume control).
-- **Realistic Lighting**: the light in every room is path-traced ahead of time, so it bounces between walls, floor and furniture the way real light does. On top of that come live sun shadows that soften with distance, sunbeams from the windows and the three Sheet A130 skylights, mirror-like polished floors, a reflection probe in every room, and exposure that settles like an eye when you walk from a dark room to a bright one.
+- **Built in Blender**: furniture, plants and tools are detailed or scanned models with scanned wood, fabric, brick, concrete and leather.
+- **Realistic Lighting**: the light in every room is rendered ahead of time in Blender, so it bounces between walls, floor and furniture the way real light does. On top of that come live sun shadows that soften with distance, sunbeams from the windows and the three Sheet A130 skylights, mirror-like polished floors, a reflection probe in every room, and exposure that settles like an eye when you walk from a dark room to a bright one.
 - **Day, Golden Hour and Night**: the `Day` button (or `T`) changes the time of day, and `Lights on` (or `L`) switches the building's lamps off and on. **Empty room** and **Hide tables** have their own baked light.
 - **Desktop, Mobile & Game Controller Support**:
   - **Desktop**: `W A S D` / arrow keys to walk, `Shift` to run, mouse drag or click-to-lock to look, click or `E` to open/close doors, `M` for 3D overview.

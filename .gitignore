@@ -1,0 +1,5 @@
+blender/work/
+blender/cache/
+*.blend1
+__pycache__/
+gpucore.*

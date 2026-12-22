@@ -1,5 +1,5 @@
 /* Home TEC walkthrough: plan data, collision, controls, HUD, minimap, guided tour and the frame loop.
-   The building itself is modelled in shell.js and the models-*.js files. */
+   The building itself is modelled and lit in Blender (see blender/) and unpacked by world.js. */
 {
 const P = window.PLAN;
   const SF = {100:194,101:2560,102:332,103:491,104:415,105:415,106:132,107:895,108:169,109:52,110:52,111:44,112:44,113:211,114:166,115:97,116:97,117:97,118:97,119:97,120:97,121:427};
@@ -85,71 +85,33 @@ const P = window.PLAN;
     [71.625, 45.25, 72.125, 65.125],
     [96.625, 45.25, 97.125, 65.125],
   ];
-  // Additional doors & updated openings
-  P.doors.push({ h: [82.625, 17.0], u: [0, 1], n: [1, 0], w: 3.0, t0: -0.25, t1: 0.25 });
-  P.openings = P.openings.map(o => Math.abs(o.a[0] - 25.684) < 0.1 ? { a: [25.375, 65.75], b: [29.375, 67.0] } : o);
-  P.doors.push({ h: [25.375, 66.35], u: [1, 0], n: [0, 1], w: 4.0, t0: -0.6, t1: 0.6, exit: true });
-  P.doors.push({ h: [35.5, 10.25], u: [1, 0], n: [0, 1], w: 3.0, t0: -0.25, t1: 0.25 });
   P.rooms.push({ name: 'IT / AV ROOM', no: '107A', c: [35.0, 5.75], sf: 86, floor: 'sealed' });
   P.rooms.forEach(r => { if (r.no === '103') r.c = [r.c[0] + 2, r.c[1]]; if (r.no === '102') r.c = [r.c[0] + 2, r.c[1]]; });
-  if (!P.doors.some(d => Math.abs(d.h[0] - 106.38) < 0.2 && Math.abs(d.h[1] - 44.79) < 0.3)) P.doors.push({ h: [106.38, 44.787], u: [-1, 0], n: [0, -1], w: 3.0, t0: -0.444, t1: 0.056 });
 const CEIL = 9, DECK = 12, DOOR_H = 7, EYE = 5.4, RAD = 0.9;
 const $ = s => document.querySelector(s);
 const loadImg = b64 => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = 'data:image/png;base64,' + b64; });
 const imgData = img => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); return x.getImageData(0, 0, c.width, c.height); };
 
-let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 
-Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(async ([fImg, cImg, rImg]) => {
+const fail = msg => { const l = $('#loading'); l.hidden = false; l.textContent = msg; };
+Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.openFiles()]).then(async ([fImg, cImg, rImg, files]) => {
   const G = P.grid;
-  const floorD = imgData(fImg), collD = imgData(cImg), roomD = imgData(rImg);
+  const floorD = imgData(fImg), roomD = imgData(rImg);
 
-  // ---------- collision grid (4 cells per ft) ----------
-  const CP = P.collPPF, CW = cImg.width, CH = cImg.height;
-  const coll = new Uint8Array(CW * CH);
-  for (let i = 0; i < CW * CH; i++) coll[i] = collD.data[i * 4] > 127 ? 1 : 0;
-  for (let x = 106.4; x <= 113.2; x += 0.25) for (let z = 43.7; z <= 44.8; z += 0.25) { const cx = Math.floor((x - G.x0) * CP), cz = Math.floor((z - G.y0) * CP); coll[cz * CW + cx] = 0; }
-  const markSeg = (x0, z0, x1, z1, r) => {
-    const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) * CP * 2) + 1;
-    for (let k = 0; k <= n; k++) {
-      const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n;
-      for (let dx = -r; dx <= r; dx += 1 / CP) for (let dz = -r; dz <= r; dz += 1 / CP) {
-        const cx = Math.floor((x + dx - G.x0) * CP), cz = Math.floor((z + dz - G.y0) * CP);
-        if (cx >= 0 && cz >= 0 && cx < CW && cz < CH) coll[cz * CW + cx] = 1;
-      }
-    }
-  };
-  const coll2 = new Uint8Array(CW * CH);   // collision from movable furniture; rebuilt when the furniture toggles change
-  const markInto = (grid, x0, z0, x1, z1) => {
-    for (let x = x0; x <= x1; x += 1 / CP) for (let z = z0; z <= z1; z += 1 / CP) {
-      const cx = Math.floor((x - G.x0) * CP), cz = Math.floor((z - G.y0) * CP);
-      if (cx >= 0 && cz >= 0 && cx < CW && cz < CH) grid[cz * CW + cx] = 1;
-    }
-  };
-  let curTags = null, tagStart = 0; const tagRects = [];   // furniture tagging: 'free' = not attached to a wall, 'tables' = centre collaborative tables
-  const markRect = (x0, z0, x1, z1) => { if (curTags) { tagRects.push({ tags: curTags, r: [x0, z0, x1, z1] }); markInto(coll2, x0, z0, x1, z1); } else markInto(coll, x0, z0, x1, z1); };
-  const tagBegin = (...tags) => { curTags = tags; tagStart = root.children.length; };
-  { // move the 103/102 partition in the collision grid, room map and minimap floor
-    const r103 = P.rooms.findIndex(r => r.no === '103') + 1;
-    for (let x = 92.55; x < 93.2; x += 1 / CP) for (let z = 45.4; z < 65.05; z += 1 / CP) { const cx = Math.floor((x - G.x0) * CP), cz = Math.floor((z - G.y0) * CP); coll[cz * CW + cx] = 0; }
-    for (let px = Math.floor((92.55 - G.x0) * G.ppf); px < Math.floor((97.2 - G.x0) * G.ppf); px++) for (let pz = Math.ceil((45.3 - G.y0) * G.ppf); pz < Math.floor((65.1 - G.y0) * G.ppf); pz++) {
-      const o = (pz * rImg.width + px) * 4; roomD.data[o] = r103 * 10;
-      const fo = (pz * fImg.width + px) * 4, src = (pz * fImg.width + Math.floor((92.3 - G.x0) * G.ppf)) * 4; if (!floorD.data[fo]) for (let k = 0; k < 4; k++) floorD.data[fo + k] = floorD.data[src + k]; }
-    markInto(coll, 96.625, 45.25, 97.125, 65.125);
-    const r107 = P.rooms.findIndex(r => r.no === '107') + 1;   // storage door opening: clear the wall from the collision grid, count it as storage
-    for (let x = 82.3; x < 82.95; x += 1 / CP) for (let z = 17.05; z < 19.95; z += 1 / CP) { const cx = Math.floor((x - G.x0) * CP), cz = Math.floor((z - G.y0) * CP); coll[cz * CW + cx] = 0; }
-    for (let px = Math.floor((82.3 - G.x0) * G.ppf); px < Math.floor((82.95 - G.x0) * G.ppf); px++) for (let pz = Math.ceil((17.0 - G.y0) * G.ppf); pz < Math.floor((20.0 - G.y0) * G.ppf); pz++) roomD.data[(pz * rImg.width + px) * 4] = r107 * 10; }
-  for (let x = 25.4; x < 29.35; x += 1 / CP) for (let z = 65.6; z < 67.1; z += 1 / CP) { const cx = Math.floor((x - G.x0) * CP), cz = Math.floor((z - G.y0) * CP); coll[cz * CW + cx] = 0; }   // widened 106 exit
-  markInto(coll, 24.375, 65.75, 25.375, 67.0); markInto(coll, 29.375, 65.75, 30.375, 67.0); markInto(coll, 25.3, 67.0, 29.45, 71.0);   // keep people inside past the exit
-  { // IT / AV room: its walls in the collision grid, its floor area in the room map
-    markInto(coll, 29.875, 10.0, 35.5, 10.5); markInto(coll, 38.5, 10.0, 40.5, 10.5); markInto(coll, 40.0, 1.5, 40.5, 10.0);
-    const rIT = P.rooms.findIndex(r => r.no === '107A') + 1;
-    for (let px = Math.ceil((29.9 - G.x0) * G.ppf); px < Math.floor((40.0 - G.x0) * G.ppf); px++) for (let pz = Math.ceil((1.5 - G.y0) * G.ppf); pz < Math.floor((10.25 - G.y0) * G.ppf); pz++) roomD.data[(pz * rImg.width + px) * 4] = rIT * 10; }
-  { // unified structural column in Collaborative Room 101: clear legacy double-column pixels and mark clean square column
-    for (let x = 55.25; x <= 57.85; x += 1 / CP) for (let z = 29.3; z <= 31.25; z += 1 / CP) { const cx = Math.floor((x - G.x0) * CP), cz = Math.floor((z - G.y0) * CP); if (cx >= 0 && cz >= 0 && cx < CW && cz < CH) coll[cz * CW + cx] = 0; }
-    markInto(coll, 55.75, 29.75, 57.0, 31.0); }
-  const tagEnd = () => { for (let i = tagStart; i < root.children.length; i++) root.children[i].userData.tags = curTags; curTags = null; };
-  const dyn = [];   // rectangles that block only while their 'active' flag is set (closed restroom doors, open leaves)
+  // ---------- stage and the building ----------
+  const canvas = $('#scene'), stage = HT.createStage({ THREE, canvas, files }), { renderer, scene, camera } = stage, rad = stage.rad;
+  if (!rad) return fail('This walkthrough needs a browser with WebGL 2. Please update your browser or graphics driver and try again.');
+  let wake = () => {}; const C = await HT.loadWorld({ THREE, stage, files }), { PIT, STR, LIFT, liftG, skirt, gate, lift, inLift, heightAt, D, I0, I1, restDoors, genDoors, swingDoors, ceilGroup, root, dyn, tagRects, coll } = C;
+  const updateShadows = () => { renderer.shadowMap.needsUpdate = true; wake(200); };
+
+  // ---------- collision grid (4 cells per ft): walls and fixtures come with the building, movable furniture is marked separately ----------
+  const CP = P.collPPF, CW = cImg.width, CH = cImg.height, coll2 = new Uint8Array(CW * CH);
+  const markInto = (grid, x0, z0, x1, z1) => { for (let x = x0; x <= x1; x += 1 / CP) for (let z = z0; z <= z1; z += 1 / CP) { const cx = Math.floor((x - G.x0) * CP), cz = Math.floor((z - G.y0) * CP); if (cx >= 0 && cz >= 0 && cx < CW && cz < CH) grid[cz * CW + cx] = 1; } };
+  tagRects.forEach(t => markInto(coll2, ...t.r));
+  { // room map and minimap floor follow the walls that were moved: partition 102/103, storage door, IT room
+    const paint = (no, x0, x1, z0, z1, f) => { const v = (P.rooms.findIndex(r => r.no === no) + 1) * 10; for (let px = Math.floor((x0 - G.x0) * G.ppf); px < Math.floor((x1 - G.x0) * G.ppf); px++) for (let pz = Math.ceil((z0 - G.y0) * G.ppf); pz < Math.floor((z1 - G.y0) * G.ppf); pz++) { roomD.data[(pz * rImg.width + px) * 4] = v; f && f(px, pz); } };
+    paint('103', 92.55, 97.2, 45.3, 65.1, (px, pz) => { const fo = (pz * fImg.width + px) * 4, src = (pz * fImg.width + Math.floor((92.3 - G.x0) * G.ppf)) * 4; if (!floorD.data[fo]) for (let k = 0; k < 4; k++) floorD.data[fo + k] = floorD.data[src + k]; });
+    paint('107', 82.3, 82.95, 17, 20); paint('107A', 29.9, 40, 1.5, 10.25); }
   const blocked = (x, z) => {
     for (let a = 0; a < 12; a++) {
       const px = x + Math.cos(a / 12 * 6.283) * RAD, pz = z + Math.sin(a / 12 * 6.283) * RAD;
@@ -165,18 +127,6 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     const v = Math.round(roomD.data[(pz * rImg.width + px) * 4] / 10);
     return v ? P.rooms[v - 1] : null;
   };
-
-  // ---------- stage, modelling kit and the building ----------
-  const canvas = $('#scene');
-  const stage = HT.createStage({ THREE, canvas }), { renderer, scene, camera, sun } = stage;
-  const root = new THREE.Group(); scene.add(root);
-  const redrawSigns = []; let wake = () => {};
-  const K = HT.createKit({ THREE, root, aniso: stage.aniso, redrawSigns });
-  const C = { THREE, P, K, root, stage, scene, G, CEIL, DECK, DOOR_H, markRect, markSeg, markInto, coll, dyn, blocked, roomAt, tagBegin, tagEnd, wake: ms => wake(ms) };
-  HT.buildShell(C);
-  (HT.models || []).forEach(build => build(C));
-  const { ground, PIT, STR, LIFT, liftG, skirt, gate, lift, inLift, heightAt, D, I0, I1, restDoors, genDoors, swingDoors, ceilGroup } = C;
-  const updateShadows = () => { renderer.shadowMap.needsUpdate = true; wake(200); };
 
   // ---------- controls, starting menu, mobile landscape + touch UI, and game controller ----------
   const MENU_POSE = { x: 133.0, z: 20.8, yaw: Math.PI / 2, pitch: 0.04 };
@@ -597,50 +547,9 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   addEventListener('resize', resize); resize();
 
   // ---------- time of day and lamps ----------
-  const rad = stage.rad;
-  const relight = async (o = {}) => { if (!rad) return; rad.set(o); let cv = null; await rad.apply((t, lamps) => { if (stage.post) stage.post.hold(); cv = ceilGroup.visible; ceilGroup.visible = true; stage.world(t, lamps); (C.skyViews || []).forEach(m => m.color.copy(m.userData.c).multiplyScalar(t.stars ? 0.012 : t.sun ? 0.62 : 1.15)); }); if (cv === null) return; ceilGroup.visible = cv; updateShadows(); wake(1600); };
+  const relight = async (o = {}) => { rad.set(o); let cv = null; await rad.apply((t, lamps) => { if (stage.post) stage.post.hold(); cv = ceilGroup.visible; ceilGroup.visible = true; stage.world(t, lamps); (C.skyViews || []).forEach(m => m.color.copy(m.userData.c).multiplyScalar(t.stars ? 0.012 : t.sun ? 0.62 : 1.15)); }); if (cv === null) return; ceilGroup.visible = cv; updateShadows(); wake(1600); };
 
-  // ---------- performance: fuse static meshes that share a material into 40 ft chunks ----------
-  { const protect = new Set([liftG, skirt, gate]); [swingDoors, restDoors, genDoors].forEach(l => l.forEach(d => protect.add(d.pivot)));
-    scene.updateMatrixWorld(true);
-    const flat = []; root.traverse(o => { if (!o.isMesh || !o.material || o.material.transparent || !o.visible || o === ground) return; for (let p = o; p && p !== root; p = p.parent) if (protect.has(p) || p.visible === false) return; flat.push(o); });
-    const t0_ = performance.now(), slid = HT.separate(THREE, flat); window.__sep = [flat.length, slid, Math.round(performance.now() - t0_)];
-    const CH = 40, buckets = new Map(), c = new THREE.Vector3(); let before = 0, merged = 0;
-    root.traverse(o => {
-      if (!o.isMesh) return; before++;
-      const m = o.material; if (!m || m.transparent || !o.visible || o.renderOrder > 0) return;
-      let top = root, p = o, bad = false, tg = '';
-      while (p && p !== root) { if (protect.has(p) || p.visible === false) { bad = true; break; } if (p === ceilGroup || p === C.street) top = p; if (p.userData.tags) tg = p.userData.tags.join('+'); p = p.parent; }
-      if (bad || !p) return;
-      const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
-      c.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld);
-      const key = [tg, m.uuid, top.uuid, Math.floor(c.x / CH), Math.floor(c.z / CH), c.y > 7.5 && top !== ceilGroup].join('|');
-      if (!buckets.has(key)) buckets.set(key, { m, top, tg, list: [] }); buckets.get(key).list.push(o);
-    });
-    const used = new Set(); let after = 0;
-    buckets.forEach(b => {
-      if (b.list.length < 2) { b.list.forEach(o => used.add(o.geometry)); return; }
-      const mesh = HT.fuseMeshes(THREE, b.list, b.top.matrixWorld.clone().invert(), b.m); if (b.tg) mesh.userData.tags = b.tg.split('+');
-      b.list.forEach(o => { o.parent.remove(o); merged++; }); b.top.add(mesh); after++;
-    });
-    // glass, decals and light panels never cast; ceilings cast but take light evenly
-    const noCast = new Set([K.M.glow, K.M.glowSoft, K.M.ledG, K.M.ledB, K.M.ledA]);
-    root.traverse(o => {
-      if (!o.isMesh || !o.material) return; const m = o.material;
-      if (m.transparent || o.renderOrder > 0 || noCast.has(m)) { o.castShadow = false; o.receiveShadow = !m.transparent; return; }
-      o.castShadow = o !== ground && !C.floors.includes(o); o.receiveShadow = true;
-    });
-    // empty groups left behind by the merge
-    const prune = g => { g.children.slice().forEach(k => { if (!k.isMesh) prune(k); }); if (g !== root && !g.isMesh && !g.children.length && !protect.has(g) && g.parent) g.parent.remove(g); }; prune(root);
-    const mats = new Set(); let n = 0; root.traverse(o => { if (o.isMesh) { n++; mats.add(o.material); } });
-    // reflections: photograph the finished collaborative room once and light every glossy surface with it
-    if (rad) { // everything takes shadow, and an unseen roof above the ceilings stops the sun creeping in over the tops of the walls
-      root.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); const lid = new THREE.MeshBasicMaterial({ transparent: true, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }); lid.shadowSide = THREE.DoubleSide; C.roofs.forEach(g => { const o = new THREE.Mesh(g, lid); o.castShadow = true; ceilGroup.add(o); });
-      rad.attach(scene).forEach(m => { if ([0.65, 1.7, 0.45].includes(m.emissiveIntensity) && !m.emissiveMap) stage.glow.push([m, m.emissiveIntensity]); });   // shades, globes and filament bulbs
-      stage.glow.push([K.M.glow, 3], [K.M.glowSoft, 0.95]); if (C.contact) C.contact.visible = false; if (C.skyViews) C.skyViews.forEach(m => { m.userData.c = m.color.clone(); }); await relight(); }
-    else { updateShadows(); stage.captureInterior(60, 5.4, 36); updateShadows(); }
-    window.__stats = { meshesBefore: before, merged, newMeshes: after, meshesAfter: n, materials: mats.size };
-  }
+  rad.init(C.light); rad.attach(scene); await relight(); window.__stats = { ...C.stats };
 
   // ---------- presentation toggles: empty room (nothing that is not fastened to a wall) and no centre tables ----------
   { const st = { free: false, tables: false }, tagged = [];
@@ -661,7 +570,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     bF.addEventListener('click', () => { st.free = !st.free; apply(); bF.blur(); });
     bT.addEventListener('click', () => { st.tables = !st.tables; apply(); bT.blur(); });
     window.__tog = st; window.__applyTog = apply;
-    if (rad) { const T_ = [['day', 'Day'], ['golden', 'Golden hour'], ['night', 'Night']], bD = mk('tglTime', T_[0][1]), bL = mk('tglLamps', 'Lights on'); bD.title = 'Change the time of day (T)'; bL.title = 'Switch the building\u2019s lights on or off (L)'; bL.setAttribute('aria-pressed', 'true');
+    { const T_ = [['day', 'Day'], ['golden', 'Golden hour'], ['night', 'Night']], bD = mk('tglTime', T_[0][1]), bL = mk('tglLamps', 'Lights on'); bD.title = 'Change the time of day (T)'; bL.title = 'Switch the building\u2019s lights on or off (L)'; bL.setAttribute('aria-pressed', 'true');
       const time = k => { relight({ time: k }); bD.textContent = T_.find(t => t[0] === k)[1]; }, lamps = on => { relight({ lamps: on }); bL.textContent = on ? 'Lights on' : 'Lights off'; bL.setAttribute('aria-pressed', on); };
       const next = () => { const i = T_.findIndex(t => t[0] === rad.time); time(T_[(i + 1) % 3][0]); flashToast(T_[(i + 1) % 3][1], 1600); }; nextTime = next; flipLamps = () => { lamps(!rad.lamps); flashToast(rad.lamps ? 'Lights on' : 'Lights off', 1600); };
       bD.addEventListener('click', () => { next(); bD.blur(); }); bL.addEventListener('click', () => { flipLamps(); bL.blur(); }); window.__light = { time, lamps, rad, relight }; }
@@ -875,14 +784,6 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   };
   window.__tour = { TOUR, tour, startTour, endTour, goStop, snapToStop, blocked, coll, openStartMenu, closeStartMenu };
 
-  // unified webfont repaint: redraw every canvas sign once Archivo loads
-  if (document.fonts && document.fonts.load) {
-    Promise.all([500, 600, 700, 800].map(w => document.fonts.load(`${w} 32px Archivo`).catch(() => {}))).then(() => {
-      redrawSigns.forEach(fn => { try { fn(); } catch (_) {} });
-      wake(400);
-    });
-  }
-
   // ---------- main render loop (idle-aware so stationary tabs use near-zero GPU) ----------
   let last = performance.now(), lastRoom = '', ema = 0.016, pr = Math.min(devicePixelRatio, 2), lastAdapt = 0, lastCueCheck = 0, renderedFrames = 0, curTiltX = 0, curTiltY = 0;
   const tmp = new THREE.Vector3();
@@ -998,6 +899,6 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   requestAnimationFrame(frame);
   $('#loading').hidden = true;
   window.__ready = true;
-  window.__p = player; window.__stage = stage;
-});
+  window.__p = player; window.__stage = stage; window.__doors = genDoors;
+}).catch(e => { console.error(e); fail('Something went wrong while opening the building. Please reload the page, or try a recent version of Chrome, Edge or Firefox.'); });
 }

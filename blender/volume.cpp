@@ -1,8 +1,9 @@
 // Offline light baker for the HomeTEC walkthrough: a small multi-threaded path tracer.
-// Reads the building as triangles (scene.bin, written by bake.mjs) and writes, for each light layer, a volume of incoming light for
-// every point in the building and a detailed light map of the floor.
-//   g++ -O3 -march=native -ffast-math -std=c++20 -pthread bake.cpp -o bake
-//   ./bake scene.bin outdir variant samples        variant: 0 everything, 1 centre tables hidden, 2 empty room
+// Reads the building as triangles (scene.bin, written by 4_volume.py) and writes, for each light layer, a volume of incoming light for
+// every point in the building. Furniture, doors and the lift are lit from it; walls, floors and cabinets have the finer Cycles light map.
+//   g++ -O3 -march=native -ffast-math -std=c++20 -pthread volume.cpp -o volume
+//   ./volume scene.bin outdir variant samples        variant: 0 everything, 1 centre tables hidden, 2 empty room
+//   ./volume scene.bin outdir variant 0 lmtris.bin width height     how much of every light-map texel is hidden inside other parts (buried<variant>.u8)
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -71,6 +72,8 @@ static V sunDir[2], sunCol[2];   // direction to the sun, irradiance on a surfac
 static V skyRad(V d) { float e = std::max(d.y, 0.f); return V(0.78f, 0.89f, 1.0f) * (1.5f - 0.5f * std::sqrt(e)); }
 static bool inside(V p) { return p.x > -11.6f && p.x < 115.2f && p.z > 0.f && p.z < 67.0f && p.y < 12.4f && p.y > -3.02f && !(p.x < -0.4f && p.z > 30.95f) && !(p.z < 17.2f && p.x < -0.7f * p.z + 0.02f); }
 
+// the dark space above the hung ceilings, which nobody sees
+static bool attic(V p) { return p.y > 9.02f && !(p.x > 29.6f && p.x < 82.6f && p.z < 20.6f) && !(p.x > 24.8f && p.x < 29 && p.z > 11.7f && p.z < 19.9f) && !(p.x > 88.8f && p.x < 93 && p.z > 11.8f && p.z < 20); }
 static V cosDir(V n, Rng &r) { float a = r.f() * 2 * PI, u = r.f(), s = std::sqrt(u); V t = norm(std::fabs(n.y) < 0.9f ? cross(n, V(0, 1, 0)) : cross(n, V(1, 0, 0))), b = cross(n, t); return norm(t * (std::cos(a) * s) + b * (std::sin(a) * s) + n * std::sqrt(std::max(0.f, 1 - u))); }
 
 // light arriving straight from lamps and window openings at p, as radiance times solid angle, handed to f(direction, layer, value)
@@ -98,7 +101,7 @@ static Acc shade(V p, V d, Rng &r, int depth, bool &back, float &dist, bool coun
 }
 
 int main(int argc, char **argv) {
-  if (argc < 5) return puts("bake scene.bin outdir variant samples"), 1; auto t0 = std::chrono::steady_clock::now(); auto secs = [&] { return std::chrono::duration<float>(std::chrono::steady_clock::now() - t0).count(); };
+  if (argc < 5) return puts("volume scene.bin outdir variant samples"), 1; auto t0 = std::chrono::steady_clock::now(); auto secs = [&] { return std::chrono::duration<float>(std::chrono::steady_clock::now() - t0).count(); };
   std::string out = argv[2]; int variant = atoi(argv[3]), spp = atoi(argv[4]);
   { FILE *f = fopen(argv[1], "rb"); if (!f) return puts("no scene"), 1; int32_t hd[4]; auto rd = [&](void *p, size_t n) { if (fread(p, 1, n, f) != n) { puts("short scene file"); exit(1); } };   // materials, triangles, portals, unused
     rd(hd, 16); float sd[12]; rd(sd, 48); for (int i = 0; i < 2; i++) { sunDir[i] = norm(V(sd[i * 6], sd[i * 6 + 1], sd[i * 6 + 2])); sunCol[i] = V(sd[i * 6 + 3], sd[i * 6 + 4], sd[i * 6 + 5]); }
@@ -114,6 +117,14 @@ int main(int argc, char **argv) {
     for (size_t i = 0; i < lamps.size(); i++) { const Lamp &L = lamps[i]; V m = L.a + (L.e1 + L.e2) * (1 / 3.f); float d2 = (m.x - cx) * (m.x - cx) + (m.z - cz) * (m.z - cz); int seen = 0; const int tries = d2 < 3600 ? 10 : 2; for (int k = 0; k < tries; k++) { V p(cx + (r.f() - 0.5f) * 4, 0.3f + r.f() * 8, cz + (r.f() - 0.5f) * 4), d = m - p; float l = std::sqrt(dot(d, d)); d = d * (1 / l); if (open(p, d, l - 0.02f)) seen++; }
       float w = lum(L.L) * L.area / (d2 + 9) * (seen / float(tries) + 0.004f); pr[i] = w; sum += w; cdf[i] = sum; }
     for (auto &q : pr) q /= sum; }); printf("lamp visibility at %.1f s\n", secs());
+  if (argc > 7) {   // hidden texels: shoot a few rays from 36 spots in each one; seeing the inside of something means the spot is covered
+    const int W = atoi(argv[6]), H = atoi(argv[7]); struct LT { V p[3]; float uv[6]; }; vector<LT> L; { FILE *f = fopen(argv[5], "rb"); fseek(f, 0, SEEK_END); L.resize(ftell(f) / sizeof(LT)); rewind(f); if (fread(L.data(), sizeof(LT), L.size(), f) != L.size()) return 1; fclose(f); }
+    vector<uint8_t> o(size_t(W) * H, 0); parallel(L.size(), [&](int i) { const LT &t = L[i]; const float *q = t.uv; float ax = q[2] - q[0], ay = q[3] - q[1], bx = q[4] - q[0], by = q[5] - q[1], det = ax * by - bx * ay; if (std::fabs(det) < 1e-9f) return; V e1 = t.p[1] - t.p[0], e2 = t.p[2] - t.p[0], n = norm(cross(e1, e2)); Rng r(i + 7);
+      int x0 = std::max(0, int(std::floor(std::min({q[0], q[2], q[4]})))), x1 = std::min(W - 1, int(std::max({q[0], q[2], q[4]}))), y0 = std::max(0, int(std::floor(std::min({q[1], q[3], q[5]})))), y1 = std::min(H - 1, int(std::max({q[1], q[3], q[5]})));
+      for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) { auto bc = [&](float u, float v, float &a, float &b) { u -= q[0]; v -= q[1]; a = (u * by - v * bx) / det; b = (v * ax - u * ay) / det; }; float a, b; bc(x + 0.5f, y + 0.5f, a, b); if (a < -1e-3f || b < -1e-3f || a + b > 1.001f) continue; int bad = 0;
+        for (int s = 0; s < 36; s++) { bc(x + (s % 6 + r.f()) / 6, y + (s / 6 + r.f()) / 6, a, b); V p = t.p[0] + e1 * a + e2 * b + n * 0.0015f; if (attic(p)) { bad++; continue; } int in = 0; for (int k = 0; k < 5; k++) { Hit h; V d = cosDir(n, r); if (!trace<false>(p, d, 60, h)) continue; const Tri &g = T[h.tri]; if (h.t < 0.012f || (!g.two && dot(cross(g.e1, g.e2), d) > 0)) in++; } if (in >= 3) bad++; }
+        o[size_t(y) * W + x] = 1 + bad; } });
+    FILE *f = fopen((out + "/buried" + std::to_string(variant) + ".u8").c_str(), "wb"); fwrite(o.data(), 1, o.size(), f); fclose(f); printf("hidden texels found at %.1f s\n", secs()); return 0; }
   auto save = [&](const std::string &name, const vector<float> &d) { FILE *f = fopen((out + "/" + name).c_str(), "wb"); fwrite(d.data(), 4, d.size(), f); fclose(f); };
 
   // ---------- volume: average radiance (rgb), its direction (xyz, relative to brightness), validity ----------
@@ -125,11 +136,4 @@ int main(int argc, char **argv) {
           for (int l = 0; l < LAYERS; l++) add(d, l, c.c[l] * (1.f / spp)); direct(p, V(), true, r, 1, [&](V w, int l, V L) { V q = tame(L * (1.f / (4 * PI)), 60) * (1.f / spp); add(w, l, q); }); }
         bool ok = bad < n * 0.22f; o[W - 1] = ok; if (!ok) continue; for (int l = 0; l < LAYERS; l++) { float L0 = std::max(1e-6f, lum(R0[l])); float *q = o + l * 6; q[0] = R0[l].x; q[1] = R0[l].y; q[2] = R0[l].z; for (int a = 0; a < 3; a++) q[3 + a] = lum(R1[l][a]) / L0; } } });
     save("vol" + std::to_string(variant) + ".f32", vol); printf("volume done at %.1f s\n", secs()); fflush(stdout); }
-
-  // ---------- floor: irradiance / pi, 8 texels per foot ----------
-  { const int W = 1024, H = 544; vector<float> fl(size_t(W) * H * (LAYERS * 3 + 1));
-    parallel(H, [&](int y) { for (int x = 0; x < W; x++) { V p(-12 + (x + 0.5f) / 8, 0.03f, (y + 0.5f) / 8); float *o = &fl[(size_t(y) * W + x) * (LAYERS * 3 + 1)]; if (!inside(p) || (p.x > 102.9f && p.z > 13 && p.z < 19.2f) || (p.x > 108.5f && p.z < 19.2f)) continue; Rng r(uint64_t(y) * 7919 + x + 77777); Acc a; int bad = 0, n = 0; const V up(0, 1, 0);
-        for (int s = 0; s < spp; s++) { V q = p + V((r.f() - 0.5f) / 8, 0, (r.f() - 0.5f) / 8); bool back; float dist; Acc c = shade(q, cosDir(up, r), r, 5, back, dist, false); n++; if (back) bad++; if (s == 32 && bad > 20) break; for (int l = 0; l < LAYERS; l++) a.c[l] += c.c[l]; direct(q, up, false, r, 1, [&](V w, int l, V L) { a.c[l] += tame(L * (w.y / PI), 60); }); }
-        o[LAYERS * 3] = bad < n * 0.3f; for (int l = 0; l < LAYERS; l++) { o[l * 3] = a.c[l].x / n; o[l * 3 + 1] = a.c[l].y / n; o[l * 3 + 2] = a.c[l].z / n; } } });
-    save("floor" + std::to_string(variant) + ".f32", fl); printf("floor done at %.1f s\n", secs()); }
 }
