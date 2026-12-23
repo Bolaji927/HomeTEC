@@ -54,6 +54,7 @@ for key, parts in S['resolved'].items():
     keys[key] = len(models); out = []
     for mi, tint, me, a in parts:
         gid = id(a['p']); big = np.abs(a['p']).max(); out.append(geo(a['p'], a['n'], a['u'] * uvscale(M[mi]), a['t'], tint, np.column_stack([np.broadcast_to(np.asarray(v, float).reshape(-1), len(a['p'])) for v in (a.get('r', 1), me)]), ao=a.get('ao'), ps=int(min(16384, 32768 / max(big, .5))), us=16384 if M[mi]['cls'] == 'atlas' else 4096) | dict(m=mi, cast=int(M[mi]['cls'] not in ('glow', 'glass', 'basic') and not a.get('nocast'))))
+        if 'far' in a: f = a['far']; out[-1]['far'] = geo(f['p'], f['n'], f['u'] * uvscale(M[mi]), f['t'], np.asarray(tint, float).reshape(-1, 3)[0], (float(np.ravel(a.get('r', 1))[0]), float(np.ravel(me)[0])), ao=f['ao'], ps=out[-1]['ps'])
     models.append(out)
 placed = [[keys[q['key']], '+'.join(q['tags'] or []), q['m'][:3].T.ravel().round(5).tolist(), q.get('piece') or ''] for q in S['placed']]
 lid = []
@@ -79,7 +80,7 @@ for v in '012':
         for n in (f'lm_{v}{l}', f'vol_{v}{l}', f'dir_{v}{l}'):
             if os.path.exists(f'{WORK}/{n}.avif'): files[n] = open(f'{WORK}/{n}.avif', 'rb').read()
     if os.path.exists(f'{WORK}/vol_{v}_ok.webp'): files[f'vol_{v}_ok'] = open(f'{WORK}/vol_{v}_ok.webp', 'rb').read()
-app.pop('out', None); app.pop('foliage', None); head = dict(mats=[M[i] if i in set(used) else None for i in range(len(M))], batches=batches, models=models, placed=placed, lid=lid, slab=slab, skirt=skirt, app=app, lm=LM)
+app.pop('out', None); app.pop('foliage', None); names = [k[2:k.index('"', 2)] for k in keys]; head = dict(names=names, mats=[M[i] if i in set(used) else None for i in range(len(M))], batches=batches, models=models, placed=placed, lid=lid, slab=slab, skirt=skirt, app=app, lm=LM)
 h = json.dumps(head, separators=(',', ':')).encode(); files['world'] = gzip.compress(struct.pack('<I', len(h)) + h + b' ' * (-len(h) % 4) + bytes(blob), 9); files['coll'] = gzip.compress(open(WORK + '/coll.bin', 'rb').read(), 9)
 idx, off = {}, 0
 for n, b in files.items(): idx[n] = [off, len(b)]; off += len(b)

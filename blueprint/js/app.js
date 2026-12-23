@@ -2,7 +2,7 @@
    The building itself is modelled in shell.js and the models-*.js files. */
 {
 const P = window.PLAN;
-  const SF = {100:194,101:2560,102:332,103:491,104:415,105:415,106:132,107:895,108:169,109:52,110:52,111:44,112:44,113:211,114:166,115:97,116:97,117:97,118:97,119:97,120:97,121:427};
+  const SF = {100:194,101:2560,102:332,103:491,104:415,105:415,106:132,107:935,108:169,109:52,110:52,111:44,112:44,113:211,114:166,115:97,116:97,117:97,118:97,119:97,120:97,121:427};
   P.rooms.forEach(r => r.sf = SF[r.no] || r.sf);
   // Straightened, zero-overlap architectural walls (replaces 217 raster-traced fragments and slivers)
   P.walls = [
@@ -67,10 +67,10 @@ const P = window.PLAN;
     [36.271, 20.125, 82.375, 20.625],
     [82.375, 1.5, 82.875, 17.0],
     [82.375, 20.0, 82.875, 20.625],
-    // IT / AV room 107A (door at 35.5..38.5)
-    [29.875, 10.0, 35.5, 10.5],
-    [38.5, 10.0, 40.5, 10.5],
-    [40.0, 1.5, 40.5, 10.0],
+    // IT / AV room 107A (door at 33.7..36.7)
+    [29.875, 8.0, 33.7, 8.5],
+    [36.7, 8.0, 37.5, 8.5],
+    [37.0, 1.5, 37.5, 8.0],
     // Structural column in Collaborative Room 101 (single unified square column)
     [55.75, 29.75, 57.0, 31.0],
     // Classrooms 105-102 north wall (double doors 38.004..43.858, 58.604..64.444, 79.391..85.244, 100.378..106.38)
@@ -89,8 +89,8 @@ const P = window.PLAN;
   P.doors.push({ h: [82.625, 17.0], u: [0, 1], n: [1, 0], w: 3.0, t0: -0.25, t1: 0.25 });
   P.openings = P.openings.map(o => Math.abs(o.a[0] - 25.684) < 0.1 ? { a: [25.375, 65.75], b: [29.375, 67.0] } : o);
   P.doors.push({ h: [25.375, 66.35], u: [1, 0], n: [0, 1], w: 4.0, t0: -0.6, t1: 0.6, exit: true });
-  P.doors.push({ h: [35.5, 10.25], u: [1, 0], n: [0, 1], w: 3.0, t0: -0.25, t1: 0.25 });
-  P.rooms.push({ name: 'IT / AV ROOM', no: '107A', c: [35.0, 5.75], sf: 86, floor: 'sealed' });
+  P.doors.push({ h: [33.7, 8.25], u: [1, 0], n: [0, 1], w: 3.0, t0: -0.25, t1: 0.25 });
+  P.rooms.push({ name: 'IT / AV ROOM', no: '107A', c: [33.5, 4.75], sf: 46, floor: 'sealed' });
   P.rooms.forEach(r => { if (r.no === '103') r.c = [r.c[0] + 2, r.c[1]]; if (r.no === '102') r.c = [r.c[0] + 2, r.c[1]]; });
   if (!P.doors.some(d => Math.abs(d.h[0] - 106.38) < 0.2 && Math.abs(d.h[1] - 44.79) < 0.3)) P.doors.push({ h: [106.38, 44.787], u: [-1, 0], n: [0, -1], w: 3.0, t0: -0.444, t1: 0.056 });
 const CEIL = 9, DECK = 12, DOOR_H = 7, DOOR_T = 8, EYE = 5.4, RAD = 0.9;
@@ -144,9 +144,9 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   for (let x = 25.4; x < 29.35; x += 1 / CP) for (let z = 65.6; z < 67.1; z += 1 / CP) { const cx = Math.floor((x - G.x0) * CP), cz = Math.floor((z - G.y0) * CP); coll[cz * CW + cx] = 0; }   // widened 106 exit
   markInto(coll, 24.375, 65.75, 25.375, 67.0); markInto(coll, 29.375, 65.75, 30.375, 67.0); markInto(coll, 25.3, 67.0, 29.45, 71.0);   // keep people inside past the exit
   { // IT / AV room: its walls in the collision grid, its floor area in the room map
-    markInto(coll, 29.875, 10.0, 35.5, 10.5); markInto(coll, 38.5, 10.0, 40.5, 10.5); markInto(coll, 40.0, 1.5, 40.5, 10.0);
+    markInto(coll, 29.875, 8.0, 33.7, 8.5); markInto(coll, 36.7, 8.0, 37.5, 8.5); markInto(coll, 37.0, 1.5, 37.5, 8.0);
     const rIT = P.rooms.findIndex(r => r.no === '107A') + 1;
-    for (let px = Math.ceil((29.9 - G.x0) * G.ppf); px < Math.floor((40.0 - G.x0) * G.ppf); px++) for (let pz = Math.ceil((1.5 - G.y0) * G.ppf); pz < Math.floor((10.25 - G.y0) * G.ppf); pz++) roomD.data[(pz * rImg.width + px) * 4] = rIT * 10; }
+    for (let px = Math.ceil((29.9 - G.x0) * G.ppf); px < Math.floor((37.0 - G.x0) * G.ppf); px++) for (let pz = Math.ceil((1.5 - G.y0) * G.ppf); pz < Math.floor((8.25 - G.y0) * G.ppf); pz++) roomD.data[(pz * rImg.width + px) * 4] = rIT * 10; }
   { // unified structural column in Collaborative Room 101: clear legacy double-column pixels and mark clean square column
     for (let x = 55.25; x <= 57.85; x += 1 / CP) for (let z = 29.3; z <= 31.25; z += 1 / CP) { const cx = Math.floor((x - G.x0) * CP), cz = Math.floor((z - G.y0) * CP); if (cx >= 0 && cz >= 0 && cx < CW && cz < CH) coll[cz * CW + cx] = 0; }
     markInto(coll, 55.75, 29.75, 57.0, 31.0); }
@@ -679,7 +679,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
       { yaw: -H, pitch: 0.02, label: 'Upcoming classes', text: 'The board by the door lists the next eight classes, so visitors can see what is coming up and sign up.' },
       { yaw: -0.15, pitch: -0.32, label: 'Stairs and lift', text: 'The entry well drops 3 ft to the sidewalk. Two short stair flights and a lift make the lobby accessible.' } ] },
     { p: [[96, 27], [88, 31]], title: 'Collaborative Room 101', views: [
-      { yaw: H, label: 'Main room', text: 'Rolling tables face the 100 in. TV on the far wall, with a 55 in. repeater TV mounted high on the center column so rear tables have a clear view.' },
+      { yaw: H, label: 'Main room', text: 'Thirty folding tables with two chairs each face the 100 in. TV on the far wall, with a 55 in. repeater TV mounted high on the center column so rear tables have a clear view.' },
       { yaw: 2.2, pitch: 0.03, label: '75 in. TV and classroom windows', text: 'A second TV hangs between classrooms 104 and 105, beside the two interior windows that look into 104.' },
       { yaw: -0.32, pitch: -0.05, label: 'Waiting area', text: 'Two four-top tables, a couch and the Community Announcements board, with the lift landing kept clear.' } ] },
     { p: [[90, 14]], title: 'Coffee bar', views: [
@@ -689,11 +689,11 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
       { yaw: -H, pitch: -0.08, label: 'Janitorial station', text: 'A utility tub and floor mop sink by the door, a mop and broom rail, a mop bucket and a shelf of cleaning supplies.' },
       { yaw: 0, pitch: -0.05, label: 'Storage shelving', text: 'Black metal garage shelving runs along the south wall for materials and class supplies. The north wall is kept clear for the class props.' },
       { yaw: 1.75, pitch: 0.35, label: 'Open ceiling', text: 'There is no drop ceiling here: the room is open to the 12 ft deck, with the steel beams, ductwork and LED strip lights exposed. The IT room is walled off at the far end.' } ] },
-    { p: [[50, 12.5], [37, 12.5], [37, 10.2], [35, 7.4]], title: 'IT / AV room 107A', views: [
-      { yaw: 0.15, pitch: 0.05, label: 'Racks', text: 'The network rack (firewall, switches, Wi-Fi) and the AV rack that drives all three collaborative-room TVs, fed by a cable tray overhead.' },
+    { p: [[50, 12.5], [35.2, 12.5], [35.2, 8.2], [34.2, 6.5]], title: 'IT / AV room 107A', views: [
+      { yaw: 0.5, pitch: 0.02, label: 'One shared rack', text: 'Internet, Wi-Fi and the players that drive all three collaborative-room TVs share a single rack, fed by a cable tray overhead.' },
       { yaw: H, label: 'Demarc backboard', text: 'The internet provider comes in on a fire-rated plywood backboard, next to the dedicated 20 A circuits for the equipment.' },
-      { yaw: -H, pitch: -0.15, label: 'Control desk', text: 'A desk with a screen for switching the TVs between laptops and class slides, with a mini-split above to keep the room cool.' } ] },
-    { p: [[37, 10.2], [37, 14.5], [33.3, 14.5], [33.3, 22.4], [26.8, 22.4], [26.8, 12.2], [17, 12.2]], yaw: 0.35, pitch: 0.05, title: 'Restrooms', text: 'Four single-user restrooms off the north corridor, two of them ADA accessible.' },
+      { yaw: -0.38, pitch: -0.16, label: 'Standing desk', text: 'A narrow standing desk with one screen and a mini PC for looking after the system, with a cushioned mat to stand on.' } ] },
+    { p: [[35.2, 8.2], [35.2, 14.5], [33.3, 14.5], [33.3, 22.4], [26.8, 22.4], [26.8, 12.2], [17, 12.2]], yaw: 0.35, pitch: 0.05, title: 'Restrooms', text: 'Four single-user restrooms off the north corridor, two of them ADA accessible.' },
     { p: [[3.5, 11.4], [-2.5, 11.4], [-5, 22.5]], title: 'Warming Kitchen 113', views: [
       { yaw: PI_, pitch: -0.12, label: 'Range wall', text: 'A 30 in. gas range with an over-the-range microwave, between base and upper cabinets.' },
       { yaw: -H, label: 'Sink wall', text: 'A double sink and a dishwasher for cleanup after classes and events.' },
@@ -718,7 +718,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
     { p: [[52, 42.6], [42.4, 42.6], [42.4, 48.2], [43.2, 49.5]], title: 'Classroom 105 · electrical', views: [
       { yaw: -1.72, pitch: 0.02, label: 'East wall', text: 'Five practice stations on open studs behind clear acrylic: an outlet, a switch and a light fixture each, wired so you can see inside the boxes.' },
       { yaw: -1.22, pitch: 0.05, label: 'Breaker panel', text: 'Each station has its own labeled breaker. Students shut off their station before they start work.' },
-      { yaw: 2.35, pitch: -0.1, label: 'Conference table', text: 'A 10 ft table with a power hub and a 75 in. TV on the west wall for the lesson part of the class.' } ] },
+      { yaw: 2.35, pitch: -0.1, label: 'Class table', text: 'Four of the folding tables pushed together into one 4 1/2 x 9 ft table, with a 75 in. TV on the west wall for the lesson part of the class.' } ] },
     { p: [[42.4, 48.2], [42.4, 42.6], [61.5, 42.6], [61.5, 48], [61.5, 55.5]], title: 'Classroom 104 · doors and windows', views: [
       { yaw: -H, label: 'East wall', text: 'Practice windows and doors with full trim. Click or tap the doors to swing them while you practice locks and hinges.' },
       { yaw: PI_, label: 'South wall', text: 'OSB sheets hang on a French cleat between the openings, so they can be lifted off to reach the framing.' },

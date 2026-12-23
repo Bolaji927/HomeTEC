@@ -33,14 +33,11 @@ HT.models.push(C => {
     const P = at(57.0, 7.58, 30.375, 0); [-0.35, 0.35].forEach(y => { [[-1.42, -0.8, 0.17, -0.7], [-1.42, 0.7, 0.17, 0.8]].forEach(([a, c, b, d]) => P.b(a, y - 0.07, c, b, y + 0.07, d, M.blackMetal, 0.015)); [[-1.42, -1.32], [0.07, 0.17]].forEach(([a, b]) => P.b(a, y - 0.07, -0.8, b, y + 0.07, 0.8, M.blackMetal, 0.015)); });
     [-0.3, 0.3].forEach(z => P.b(0.14, -0.4, z - 0.06, 0.36, 0.4, z + 0.06, M.blackMetal, 0.02)); P.cy(0.1, 0.4, 0, 0.05, 1.0, M.blackMetal, 12); const T5 = P.sub(0.36, 0, 0, HP, 0.14); T5.b(-0.6, -0.42, 0, 0.6, 0.42, 0.06, M.graphite, 0.01); F.tv(T5.sub(0, 0, 0.06), 4.06, 2.32, pv, 0.11); }
 
-  // ================================================== flip-top training tables ==================================================
-  { const TW = 4.5, TD = 2.5, H = 2.48, lam = mat(0xefe9dd, { roughness: 0.42 }); tagBegin('free', 'tables');
-    [28.5, 34, 39.5, 45, 50.5, 62, 67.5, 73].forEach((cx, i) => [-6, 0, 6].forEach((o, k) => piece(`table${i * 3 + k}`, { name: 'Table' }, () => { stamp('train', cx, 0, 33 + o, 0, A => {
-      A.slab(0, H - 0.1, 0, TD, 0.1, TW, M.oakDk, 0.16, 0.014); A.slab(0, H - 0.015, 0, TD - 0.035, 0.02, TW - 0.035, lam, 0.15, 0.006);
-      A.slab(0, H - 0.012, 0, 0.42, 0.024, 0.72, M.graphite, 0.05, 0.006); [-0.2, 0, 0.2].forEach(z => A.b(-0.11, H + 0.008, z - 0.075, 0.11, H + 0.014, z + 0.075, M.black, 0.002));
-      A.tube([[0, H - 0.22, -TW / 2 + 0.36], [0, H - 0.22, TW / 2 - 0.36]], 0.065, M.graphite, { seg: 12 }); const p = A.sub(-TD / 2 + 0.28, H - 0.55, 0, 0, 0, 0.1); p.b(-0.02, -0.42, -TW / 2 + 0.45, 0.02, 0.4, TW / 2 - 0.45, M.graphite, 0.01); for (let i = 0; i < 14; i++) p.b(-0.026, -0.25, -1.5 + i * 0.23, 0.026, 0.2, -1.42 + i * 0.23, M.black, 0.002);
-      [-1, 1].forEach(s => { const z = s * (TW / 2 - 0.36); A.lathe(0, 0.2, z, [[0, 0], [0.085, 0], [0.085, 1.0], [0.062, 1.04], [0.062, H - 0.36], [0, H - 0.36]], M.alu, 18); A.tube([[-TD / 2 + 0.24, 0.24, z], [-0.35, 0.32, z], [0.35, 0.32, z], [TD / 2 - 0.24, 0.24, z]], 0.062, M.alu, { squash: 0.75, seg: 12, bend: 0.3 }); A.b(-0.55, H - 0.17, z - 0.05, 0.55, H - 0.1, z + 0.05, M.graphite, 0.014); A.b(0.1, H - 0.26, z - 0.1, 0.34, H - 0.19, z + 0.03, M.orange, 0.018); [-1, 1].forEach(q => { F.caster(A, q * (TD / 2 - 0.26), z, 0.4 * q * s, 0.095); A.b(q * (TD / 2 - 0.2) - 0.03, 0.16, z - 0.05, q * (TD / 2 - 0.2) + 0.09, 0.185, z + 0.05, M.orange, 0.008); }); }); });
-      markRect(cx - TD / 2, 33 + o - TW / 2, cx + TD / 2, 33 + o + TW / 2); }))); tagEnd(); }
+  // ================================================== folding tables and nesting chairs ==================================================
+  // simple stand-ins: Blender puts the detailed ones in their place (blender/folding.py). Ten columns of three, two chairs behind every table, everyone facing the 100 in. TV
+  { [28.5, 34, 39.5, 45, 50.5, 62, 67.5, 73, 78.5, 84].forEach((cx, i) => [-6, 0, 6].forEach((o, k) => C.foldTable(i * 3 + k, cx, 33 + o, HP)));
+    // someone to show the scale: a teacher beside the big TV
+    tagBegin('free', 'teacher'); piece('teacher', { name: 'Teacher', kind: 'person' }, () => stamp('teacher', 26.2, 0, 27.6, -HP - 0.35, A => { A.cy(0, 0, 0, 0.45, 4.9, M.navy, 16); A.cy(0, 4.95, 0, 0.3, 0.75, M.oak, 16); })); tagEnd(); }
 
   // ================================================== coffee bar on the storage wall ==================================================
   { const A = at(82.875, 0, 17, HP), L = 13;   // local x runs north from z = 17, local z comes out into the room

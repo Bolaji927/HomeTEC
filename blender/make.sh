@@ -16,6 +16,6 @@ run 4 'light with the tables or all furniture gone' "$B" -b work/hometec.blend -
 run 4 'light for everything that moves' "$PY" 4_volume.py 384 012
 run 5 'clean the light' "$PY" 5_finish_light.py 012
 run 6 'pack for the web' "$PY" 6_export.py
-if [ "$from" -le 7 ]; then echo '== evening skies and sharper scans for the pictures'; node polyhaven.mjs sky 4k qwantani_dusk_2_puresky qwantani_night_puresky qwantani_sunset_puresky; CACHE=$PWD/cache/hi node polyhaven.mjs tex 2k $(grep -oP "(?:scan|strips)\('\w+', '\K\w+" 2_textures.py | sort -u); mkdir -p work/hi; CACHE=$PWD/cache/hi WORK=$PWD/work/hi "$PY" 2_textures.py > /dev/null; fi
+if [ "$from" -le 7 ]; then echo '== evening skies and sharper scans for the pictures'; node polyhaven.mjs sky 4k qwantani_dusk_2_puresky qwantani_night_puresky qwantani_sunset_puresky kloofendal_48d_partly_cloudy_puresky; CACHE=$PWD/cache/hi node polyhaven.mjs tex 2k $(grep -oP "(?:scan|strips)\('\w+', '\K\w+" 2_textures.py | sort -u); mkdir -p work/hi; CACHE=$PWD/cache/hi WORK=$PWD/work/hi "$PY" 2_textures.py > /dev/null; fi
 run 7 'home screen pictures' "$B" -b work/hometec.blend -P home.py -- 2560 896 all
 cd .. && node build.mjs

@@ -14,6 +14,9 @@ def turn(k, L): i = count.get(k, 0); count[k] = i + 1; return L[i % len(L)]
 def replace(n, S):
     k, a = n['key'], n['args'] or []; M = np.array(n['m'], float).reshape(4, 4).T; U = unit(M); bp = lambda q: {'bp': next(i for i, m in enumerate(S.B.mats) if m['uuid'] == q['mat'])}
     if k.startswith('task-'): f = S.node_mats(n['id'], 'weave'); return [('task', U, {'fab': {'bp': f[0]}} if f else {})]
+    if k == 'fold-table': return [('fbase', U, {}), ('ftop', U @ T(0, 2.24), {}), ('fpanel', U @ T(0, 0, -.34), {})]
+    if k == 'nest-chair': return [('nchair', U, {'net': {'bp': next(i for i, m in enumerate(S.B.mats) if m['tr'] and (m.get('rep') or [1])[0] == 11)}}), ('nseat', U @ T(0, 1.42, .20), {})]
+    if k == 'teacher': return [('teacher', U, {})]
     if k == 'meet': return [('meet', U, {})]
     if k.startswith('cafe-') and k != 'cafe-table': return [('cafe', U, {'fab': fab(CAFE[int(k[5:])], 1.)})]
     if k.startswith('guest-'): return [('guest', U, {'fab': fab(CLOTH[k[6:]])})]
@@ -58,8 +61,6 @@ def extras(drop, wall):
     on('lube', *E(8.25, .7), -HP); on('spray', *E(8.75, .8), -HP + .2); on('vice', *E(11.3, 1.62), -HP); on('torch', *E(12.6, .85), -HP + .4)
     on('spray', *S_(5.1, .9), math.pi + .15); on('lube', *S_(5.75, .8), 3.4); on('gloves', *S_(8.3, 1.2), 2.4)
     on('plane', 79.2, 4, 50.55, .5, free='bench0/top'); on('tape', 79.0, 4, 52.1, 2.2, free='bench0/top'); on('gloves', 88.4, 4, 50.35, .9, free='bench1/top'); on('clipboard', 88.3, 4, 55.2, .25, free='bench1/top')
-    # a plant in the middle of the long meeting table, sprays on nothing else: the rooms stay as planned
-    on('leafy3', 40.5, 4, 56, .6, 1.0, free='conference')
     # fire alarm pulls by the workshop door
     for x, y, z, dx, dz in ((86.35, 4.0, 42, 0, 1),):
         q = wall(x, y, z, dx, dz)

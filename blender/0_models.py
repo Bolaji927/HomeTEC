@@ -1,8 +1,8 @@
 """Step 0: the furniture, plants and tools. Hand-modelled pieces are built with shapes.py, scanned ones come from scans.py. Writes work/assets.pkl and the shared picture sheet.
    blender -b --factory-startup -P 0_models.py"""
 import bpy, sys, os, pickle, math, time, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from shapes import *; import scans as SC; from bp import WORK
-t0 = time.time(); raws = {n: SC.load(n) for n in SC.SCANS}; SC.SHEET.lay(); os.makedirs(WORK + '/tex', exist_ok=True); SC.SHEET.paint(WORK + '/tex/atlas'); scan = SC.finish(raws); print(f'scans ready {time.time() - t0:.0f}s')
+from shapes import *; import scans as SC, folding; from bp import WORK
+t0 = time.time(); raws = {n: SC.load(n) for n in SC.SCANS}; folding.ask(SC.SHEET); SC.SHEET.lay(); os.makedirs(WORK + '/tex', exist_ok=True); SC.SHEET.paint(WORK + '/tex/atlas'); scan = SC.finish(raws); print(f'scans ready {time.time() - t0:.0f}s')
 bpy.ops.wm.read_factory_settings(use_empty=True); A = {}; FLAT = {}; sin, cos = math.sin, math.cos
 OAK = dict(c=0xc79d6a, surf='wood', r=.5); WAL = dict(c=0x7f5639, surf='wood', r=.45); BLK = dict(c=0x212427, r=.42, m=.65); GRA = dict(c=0x3c4146, r=.45, m=.4); PLA = dict(c=0x222527, surf='plastic', r=.55); RUB = dict(c=0x1a1b1c, r=.85); CHR = dict(c=0xe3e6e8, r=.1, m=1.); ALU = dict(c=0xc3c7ca, r=.3, m=.9); BRA = dict(c=0xc79e4d, r=.26, m=.95); PAP = dict(c=0xf6f4ed, r=.92); SOIL = dict(c=0x3d2e24, surf='soil', r=1.); LEA = dict(c=0x95603a, surf='leather', r=.62); CER = dict(c=0xe8e4d8, r=.3)
 fab = lambda c: dict(c=c, surf='weave', r=1., ns=1.2)
@@ -107,6 +107,9 @@ k = Kit(); pot(k, .25, .4, NAVY, 18); k.put(scan['fernB'], .46, 0, .3, 0); done(
 k = Kit(); pot(k, .24, .38, NAVY, 16); k.put(scan['calA'], .62, 0, .3, 0); done('leafy1', k, rays=20, reach=.35)
 k = Kit(); pot(k, .24, .38, CER, 16); k.put(scan['calB'], .62, 0, .3, 0, 1.); done('leafy2', k, rays=20, reach=.35)
 k = Kit(); k.put(scan['plantA'], .8); done('leafy3', k, rays=20, reach=.35); k = Kit(); k.put(scan['plantB'], 1); done('succulent', k, rays=20, reach=.25)
+# the pieces that fold, nest and walk about
+folding.table(done); folding.chair(done); folding.teacher(done, SC.SHEET)
+print('from far away', {n: folding.far(A[n], q) for n, q in (('fbase', .22), ('nchair', .22), ('nseat', .3))})
 # street trees: scanned trunk and twigs, put together here so a whole tree stays light
 rng = np.random.default_rng(9); tr = scan['trunk'][0]; c0 = tr['p'][tr['p'][:, 1] < .5].mean(0) * [1, 0, 1]
 for ti, (hh, tint, nt) in enumerate((((1.2), (1.0, 1.12, .75), 120), ((1.5), (.72, .95, .62), 150), ((1.05), (1.5, 1.35, .55), 120))):

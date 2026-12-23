@@ -9,7 +9,7 @@ AVG = dict(wood=.74, pine=.8, ply=.72, butcher=.66, weave=.6, paint=1, plastic=1
 TRUE = {'osb', 'cork', 'brick', 'terrazzo'}   # shown in their own scanned or designed colour
 
 # colour and strength of the light in each part of the building: soft white in public rooms and offices, crisp white in the shops and storage
-ZONE = lambda x, z: (1.36, 1.3, 1.22) if z < 9.4 and x < 29.6 else (1, .95, .89) if x < 24.2 else (1, .98, .96) if z > 45 and x > 71.9 else (1, .95, .89) if z > 45 else ((5.4, 5.5, 5.6) if x < 40.2 and z < 10.2 else (3.3, 3.35, 3.4)) if z < 20.4 and 29.6 < x < 82.6 else (2.45, 2.22, 1.93)
+ZONE = lambda x, z: (1.36, 1.3, 1.22) if z < 9.4 and x < 29.6 else (1, .95, .89) if x < 24.2 else (1, .98, .96) if z > 45 and x > 71.9 else (1, .95, .89) if z > 45 else ((5.4, 5.5, 5.6) if x < 37.2 and z < 8.2 else (3.3, 3.35, 3.4)) if z < 20.4 and 29.6 < x < 82.6 else (2.45, 2.22, 1.93)
 
 def lamp(m, x, z):
     """how strongly a glowing material lights the room"""

@@ -6,7 +6,7 @@ if (/[?&]export/.test(location.search)) window.HT_EXPORT = (() => {
   const hook = C => { const K = C.K, stamp = K.stamp;
     K.stamp = (key, ...r) => { const g = stamp(key, ...r); g.userData.asset = { key }; return g; };
     // wrap the shared furniture functions: whatever they add goes into a marked group
-    const wrapF = F => { for (const k of Object.keys(F)) { const f = F[k]; if (typeof f !== 'function' || ['rr', 'plant', 'taskChair', 'meetChair', 'guestChair', 'cafeChair'].includes(k)) continue;
+    const wrapF = F => { for (const k of Object.keys(F)) { const f = F[k]; if (typeof f !== 'function' || ['rr', 'plant', 'taskChair', 'meetChair', 'guestChair', 'cafeChair', 'nestChair'].includes(k)) continue;
       F[k] = (A, ...a) => { if (!A || !A.g) { const n = K.R.g.children.length, r = f(A, ...a); for (const c of K.R.g.children.slice(n)) c.userData.asset = { key: k, args: plain([A, ...a]) }; return r; } const g = new C.THREE.Group(); g.userData.asset = { key: k, args: plain(a) }; A.g.add(g); return f(K.wrap(g), ...a); }; } };
     const m0 = HT.models[0]; HT.models[0] = c => { m0(c); wrapF(c.F); };
     C.asset = (key, A, x, y, z, ry, build, args) => { const q = A.sub(x, y, z, ry); q.g.userData.asset = { key, args }; build(q); return q; }; };

@@ -25,7 +25,7 @@ def layer(l):
 hidden = {'0': (), '1': ('Tables',), '2': ('Tables', 'Movable')}
 for v in VAR:
     for o in bpy.data.objects:
-        if o.type == 'MESH': o.hide_render = o.get('tag') in hidden[v] or o.get('ajar') == 1   # an open door can be closed later, so its shadow must not stay on the floor
+        if o.type == 'MESH': o.hide_render = o.get('tag') in ('Loose', *hidden[v]) or o.get('ajar') == 1   # an open door can be closed later, so its shadow must not stay on the floor; nor that of chairs and people, who move the most and get soft shadows from the page instead
     for l in map(int, LAY):
         layer(l); img.generated_color = (0, 0, 0, 0); first = True
         for t, o in groups.items():

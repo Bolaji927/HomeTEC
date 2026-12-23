@@ -2,7 +2,7 @@
    The building itself is modelled and lit in Blender (see blender/) and unpacked by world.js. */
 {
 const P = window.PLAN;
-  const SF = {100:194,101:2560,102:332,103:491,104:415,105:415,106:132,107:895,108:169,109:52,110:52,111:44,112:44,113:211,114:166,115:97,116:97,117:97,118:97,119:97,120:97,121:427};
+  const SF = {100:194,101:2560,102:332,103:491,104:415,105:415,106:132,107:935,108:169,109:52,110:52,111:44,112:44,113:211,114:166,115:97,116:97,117:97,118:97,119:97,120:97,121:427};
   P.rooms.forEach(r => r.sf = SF[r.no] || r.sf);
   P.rooms.find(r => r.no === '103').name = 'WORKSHOP'; P.rooms.find(r => r.no === '104').name = 'CLASSROOM';
   // Straightened, zero-overlap architectural walls (replaces 217 raster-traced fragments and slivers)
@@ -68,10 +68,10 @@ const P = window.PLAN;
     [36.271, 20.125, 82.375, 20.625],
     [82.375, 1.5, 82.875, 17.0],
     [82.375, 20.0, 82.875, 20.625],
-    // IT / AV room 107A (door at 35.5..38.5)
-    [29.875, 10.0, 35.5, 10.5],
-    [38.5, 10.0, 40.5, 10.5],
-    [40.0, 1.5, 40.5, 10.0],
+    // IT / AV room 107A (door at 33.7..36.7)
+    [29.875, 8.0, 33.7, 8.5],
+    [36.7, 8.0, 37.5, 8.5],
+    [37.0, 1.5, 37.5, 8.0],
     // Structural column in Collaborative Room 101 (single unified square column)
     [55.75, 29.75, 57.0, 31.0],
     // Classrooms 105-102 north wall (double doors 38.004..43.858, 58.604..64.444, 79.391..85.244, 100.378..106.38)
@@ -86,7 +86,7 @@ const P = window.PLAN;
     [71.625, 45.25, 72.125, 65.125],
     [96.625, 45.25, 97.125, 65.125],
   ];
-  P.rooms.push({ name: 'IT / AV ROOM', no: '107A', c: [35.0, 5.75], sf: 86, floor: 'sealed' });
+  P.rooms.push({ name: 'IT / AV ROOM', no: '107A', c: [33.5, 4.75], sf: 46, floor: 'sealed' });
   P.rooms.forEach(r => { if (r.no === '103') r.c = [r.c[0] + 2, r.c[1]]; if (r.no === '102') r.c = [r.c[0] + 2, r.c[1]]; });
 const CEIL = 9, DECK = 12, DOOR_H = 7, EYE = 5.4, RAD = 0.9;
 const $ = s => document.querySelector(s);
@@ -102,7 +102,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   // ---------- stage and the building ----------
   const canvas = $('#scene'), stage = HT.createStage({ THREE, canvas, files }), { renderer, scene, camera } = stage, rad = stage.rad;
   if (!rad) return fail('This walkthrough needs a browser with WebGL 2. Please update your browser or graphics driver and try again.');
-  let wake = () => {}; const C = await HT.loadWorld({ THREE, stage, files }), { PIT, STR, LIFT, liftG, skirt, gate, lift, inLift, heightAt, D, I0, I1, restDoors, genDoors, swingDoors, ceilGroup, root, dyn, coll } = C, tagRects = C.tagRects.filter(t => !C.pieces[t.piece]);   // furniture that stays put; the rest is looked after by props.js
+  let wake = () => {}; const C = await HT.loadWorld({ THREE, stage, files }), { PIT, STR, LIFT, liftG, skirt, gate, lift, inLift, heightAt, D, I0, I1, restDoors, genDoors, swingDoors, ceilGroup, root, dyn, coll } = C, tagRects = C.tagRects.filter(t => !C.pieces[t.piece] && !C.units[t.piece]);   // furniture that stays put; the rest is looked after by props.js
   for (const t of C.tagRects) if (C.pieces[t.piece]) (C.pieces[t.piece].rects = C.pieces[t.piece].rects || []).push(t.r);
   const updateShadows = () => { renderer.shadowMap.needsUpdate = true; wake(200); };
 
@@ -113,7 +113,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   { // room map and minimap floor follow the walls that were moved: partition 102/103, storage door, IT room
     const paint = (no, x0, x1, z0, z1, f) => { const v = (P.rooms.findIndex(r => r.no === no) + 1) * 10; for (let px = Math.floor((x0 - G.x0) * G.ppf); px < Math.floor((x1 - G.x0) * G.ppf); px++) for (let pz = Math.ceil((z0 - G.y0) * G.ppf); pz < Math.floor((z1 - G.y0) * G.ppf); pz++) { roomD.data[(pz * rImg.width + px) * 4] = v; f && f(px, pz); } };
     paint('103', 92.55, 97.2, 45.3, 65.1, (px, pz) => { const fo = (pz * fImg.width + px) * 4, src = (pz * fImg.width + Math.floor((92.3 - G.x0) * G.ppf)) * 4; if (!floorD.data[fo]) for (let k = 0; k < 4; k++) floorD.data[fo + k] = floorD.data[src + k]; });
-    paint('107', 82.3, 82.95, 17, 20); paint('107A', 29.9, 40, 1.5, 10.25); }
+    paint('107', 82.3, 82.95, 17, 20); paint('107A', 29.9, 37, 1.5, 8.25); }
   let props = null;   // planning crates and movable furniture, see props.js
   const blocked = (x, z) => {
     for (let a = 0; a < 12; a++) {
@@ -175,21 +175,35 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   const tryToggleCenterDoor = () => useAt(0, 0);
 
   // crates: a click carries one, a drag slides it, R or the wheel turns it
-  props = HT.createProps({ THREE, stage, files, walls: P.walls, coll, CW, CH, CP, G, dyn, inLift, heightAt, canvas, player, wake: ms => wake(ms), toast: (m, ms) => flashToast(m, ms), shadows: updateShadows, pieces: C.pieces, liftOut: C.liftOut, vacate: rad.vacate, blocked,
+  props = HT.createProps({ THREE, stage, files, walls: P.walls, coll, CW, CH, CP, G, dyn, inLift, heightAt, canvas, player, wake: ms => wake(ms), toast: (m, ms) => flashToast(m, ms), shadows: updateShadows, pieces: C.pieces, units: C.units, unitParts: C.unitParts, liftOut: C.liftOut, vacate: rad.vacate, blocked,
     doors: [...genDoors.map(d => { const h = [d.pivot.position.x, d.pivot.position.z], along = Math.abs(d.cz - h[1]) > Math.abs(d.cx - h[0]) ? 1 : 0; return { hinge: h, along, span: 2 * ([d.cx, d.cz][along] - h[along]), isExit: d.isExit && (h[0] < 1 || h[0] > 113 || h[1] > 65), head: Math.round(d.slab.geometry.parameters.height) }; }), ...restDoors.map(d => ({ hinge: [d.pivot.position.x, 9.125], along: 0, span: 3 * d.ux, head: 7 }))],
     goTo: (x, z, lx, lz) => { if (tour.on) endTour(); const f = findFree(x, z); player.x = f[0]; player.z = f[1]; player.vx = player.vz = 0; camY = heightAt(f[0], f[1]) + EYE; player.yaw = Math.atan2(f[0] - lx, f[1] - lz); player.pitch = -0.12; if (mode !== 'walk') toggleMode(); wake(); } });
   props.setFurniture(tagRects.map(t => t.r)); window.__props = props;
-  const crateAt = (nx, ny) => { const c = props.pick(nx, ny, mode === 'walk'); if (!c || mode !== 'walk') return c && c.c; doorRC.setFromCamera({ x: nx, y: ny }, camera); doorRC.far = 8.5; const door = doorRC.intersectObjects(allDoorSlabs, false)[0]; return door && door.distance < c.d ? null : c.c; };   // whichever is nearer, the crate or a door in front of it
+  const crateAt = (nx, ny, wide) => { const c = props.pick(nx, ny, mode === 'walk', wide); if (!c || mode !== 'walk') return c && c.c; doorRC.setFromCamera({ x: nx, y: ny }, camera); doorRC.far = wide ? 45 : 8.5; const door = doorRC.intersectObjects(allDoorSlabs, false)[0]; return door && door.distance < c.d ? null : c.c; };   // whichever is nearer, the crate or a door in front of it
   // the one thing a click, a tap, E or the A button does: put down, pick up, or work a door
   const askAbout = (c, nx, ny) => { doorCue.hidden = true; return props.ask(c, (nx + 1) / 2 * innerWidth, (1 - ny) / 2 * innerHeight); };
-  const useAt = (nx, ny) => { if (props.asked) return props.shut(); if (props.held) return props.drop(); const c = crateAt(nx, ny); if (c) { props.grabs(c) ? props.lift(c) : askAbout(c, nx, ny); return true; } return toggleDoorEntry(findDoorHit(nx, ny, 8.5)); };
+  const useAt = (nx, ny) => { if (props.asked) return props.shut(); if (props.held) return props.drop(); const c = crateAt(nx, ny, props.adding); if (c && props.adding) return props.mark(c); if (c) { if (!props.isChosen(c)) props.clear(); props.grabs(c) ? props.lift(c) : askAbout(c, nx, ny); return true; } return toggleDoorEntry(findDoorHit(nx, ny, 8.5)); };
 
-  const keys = {};
+  // folds or opens the table in hand, in question or in front of the centre dot; a chair flips its seat
+  const pointer = { x: 0, y: 0 }; addEventListener('mousemove', e => { pointer.x = (e.clientX / innerWidth) * 2 - 1; pointer.y = -(e.clientY / innerHeight) * 2 + 1; });
+  const foldAt = pad => { if (props.held || props.sliding) return props.fold(props.held || props.sliding.c); if (props.asked) return props.fold(props.asked); if (props.chosen) return props.forAll('fold'); const free = pad || document.pointerLockElement === canvas || document.body.classList.contains('touch-ui'), c = crateAt(free ? 0 : pointer.x, free ? 0 : pointer.y); return !!c && props.fold(c); };
+  const undoLast = () => { props.shut(); const c = props.undo(); flashToast(c ? `${c.p.name} put back` : 'Nothing to undo', 1800); };
+
+  const tools = HT.createBar({ canvas, wake: ms => wake(ms) });   // the toolbar
+  const keys = {}; let ctrl = false;
+  // Ctrl and a drag: a box on the screen, and everything in it is chosen
+  let band = null; const bandEl = document.createElement('div'); bandEl.id = 'band'; bandEl.hidden = true; document.body.append(bandEl);
+  const bandTo = (x, y) => { if (!band.big && Math.hypot(x - band.x, y - band.y) < 7) return; band.big = true; bandEl.hidden = false; Object.assign(bandEl.style, { left: Math.min(x, band.x) + 'px', top: Math.min(y, band.y) + 'px', width: Math.abs(x - band.x) + 'px', height: Math.abs(y - band.y) + 'px' }); };
+  const bandEnd = (x, y) => { const b = band; band = null; bandEl.hidden = true; if (!b) return; const u = v => (v / innerWidth) * 2 - 1, w = v => 1 - (v / innerHeight) * 2; if (b.big) { const n = props.markBox(u(Math.min(x, b.x)), w(Math.max(y, b.y)), u(Math.max(x, b.x)), w(Math.min(y, b.y)), mode === 'walk'); if (!n && !props.chosen) flashToast('No tables or chairs in that box', 1800); } else props.mark(crateAt(b.lock ? 0 : u(x), b.lock ? 0 : w(y), true)); };
   const joy = { id: null, dx: 0, dy: 0 }, lookT = { id: null, x: 0, y: 0, sx: 0, sy: 0, t0: 0 };
   let touchRun = false;
   const mJoy = $('#mJoy'), mKnob = $('#mKnob'), mDoorBtn = $('#mDoor'), mRunBtn = $('#mRun'), mLevelBtn = $('#mLevel'), mMapBtn = $('#mMapTgl'), doorCue = $('#doorCue'), crossEl = $('#cross');
 
+  const byPad = on => { if (document.body.classList.contains('pad') !== on) document.body.classList.toggle('pad', on); };   // which buttons the hints name
+  addEventListener('mousemove', () => byPad(false)); addEventListener('touchstart', () => byPad(false), { passive: true });
   addEventListener('keydown', e => {
+    if (e.target.matches && e.target.matches('input:not([type=checkbox]),textarea')) return;   // typing a name or a code
+    byPad(false);
     if (menuOpen) {
       const c = e.code || '', k = e.key || '';
       if (c === 'ArrowUp' || k === 'ArrowUp' || c === 'KeyW' || k === 'w' || k === 'W') { e.preventDefault(); setMenuIdx(menuIdx - 1, true); }
@@ -199,6 +213,9 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
       else if (c === 'Digit2' || k === '2') { e.preventDefault(); setMenuIdx(1); closeStartMenu('roam'); }
       return;
     }
+    if (e.key === 'Control' || e.key === 'Meta') ctrl = true;
+    if (e.ctrlKey && !e.metaKey && ['KeyS', 'KeyD', 'KeyA'].includes(e.code)) e.preventDefault();   // walking with Ctrl held must not open the browser's own windows
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); if (!e.repeat && !tour.on) undoLast(); return; }
     if (e.metaKey && e.code !== 'KeyM') { for (const k in keys) keys[k] = false; return; }
     roamGlide = null;
     keys[e.code] = true; wake();
@@ -212,13 +229,17 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     if (e.code === 'KeyT' && !e.repeat) nextTime();
     if (e.code === 'KeyL' && !e.repeat) flipLamps();
     if (e.code === 'KeyR' && !tour.on && !e.ctrlKey && !e.metaKey) props.turn();
-    if (e.code === 'KeyX' && !e.repeat && !tour.on) props.asked ? props.answer('hide') : props.held && props.held.p.furn && props.hide(props.held);
-    if (e.code === 'KeyC' && !e.repeat && props.asked) props.answer('move');
-    if (e.code === 'Escape') props.shut();
+    if ((e.code === 'KeyX' || e.code === 'KeyF') && !e.repeat && !tour.on) foldAt();
+    if (e.code === 'KeyH' && !e.repeat && !tour.on) props.asked ? props.answer('hide') : props.held ? props.held.p.furn && props.hide(props.held) : props.forAll('hide');
+    if (e.code === 'KeyZ' && !e.repeat && !tour.on) undoLast();
+    if (e.code === 'KeyB' && !e.repeat) tools.hide(!tools.tucked);
+    if (e.code === 'KeyC' && !e.repeat && !tour.on && !e.ctrlKey) props.asked ? props.answer('move') : !props.held && props.forAll('move');
+    if (e.code === 'Escape') props.shut() || props.clear();
     if (e.code === 'KeyE' && !e.repeat && mode === 'walk' && !tour.on) tryToggleCenterDoor();
   });
-  addEventListener('keyup', e => { keys[e.code] = false; wake(400); if (e.key === 'Meta' || e.key === 'OS') for (const k in keys) keys[k] = false; });   // macOS never sends keyup for keys released while Cmd is held
-  const dropKeys = () => { for (const k in keys) keys[k] = false; joy.id = null; joy.dx = joy.dy = 0; mKnob.style.transform = ''; wake(300); };   // a key released while the window or a menu had focus never reports keyup
+  addEventListener('beforeunload', e => { if (ctrl && props.chosen) { e.preventDefault(); e.returnValue = ''; } });   // Ctrl+W while choosing pieces closes the page: ask first
+  addEventListener('keyup', e => { if (e.key === 'Control' || e.key === 'Meta') ctrl = false; keys[e.code] = false; wake(400); if (e.key === 'Meta' || e.key === 'OS') for (const k in keys) keys[k] = false; });   // macOS never sends keyup for keys released while Cmd is held
+  const dropKeys = () => { ctrl = false; for (const k in keys) keys[k] = false; joy.id = null; joy.dx = joy.dy = 0; mKnob.style.transform = ''; wake(300); };   // a key released while the window or a menu had focus never reports keyup
   const aim = () => document.body.classList.toggle('aim', document.pointerLockElement === canvas || fly.pad);   // the overview shows the centre dot only while looking with the mouse held or a controller
   document.addEventListener('pointerlockchange', aim);
   addEventListener('blur', dropKeys); document.addEventListener('visibilitychange', dropKeys); document.addEventListener('pointerlockchange', dropKeys); addEventListener('contextmenu', dropKeys);
@@ -240,6 +261,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     const locked = document.pointerLockElement === canvas;
     const nx = locked ? 0 : (e.clientX / innerWidth) * 2 - 1;
     const ny = locked ? 0 : -(e.clientY / innerHeight) * 2 + 1;
+    if (e.button === 0 && !tour.on && !props.held && (e.ctrlKey || e.metaKey)) { band = { x: e.clientX, y: e.clientY, lock: locked }; doorCue.hidden = true; if (!locked && canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); $('#hint').classList.add('gone'); return; }
     if (e.button === 0 && !tour.on && (!locked || mode === 'orbit') && !props.held) { const c = crateAt(nx, ny); if (c && props.grabs(c)) { props.grab(c, nx, ny); fly.from = [fly.x, fly.y, fly.z, fly.yaw, fly.pitch]; if (!locked && canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); $('#hint').classList.add('gone'); return; } }
     downOnDoor = !tour.on && (!!props.held || !!crateAt(nx, ny) || (mode === 'walk' && !!findDoorHit(nx, ny, 8.5)));
     if ((mode === 'walk' || e.button === 0) && !tour.on && !downOnDoor && canvas.requestPointerLock && !locked) {
@@ -247,23 +269,23 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     }
     drag = { x: e.clientX, y: e.clientY, pan: mode === 'orbit' && e.button === 2 }; $('#hint').classList.add('gone');
   });
-  canvas.addEventListener('contextmenu', e => { if (mode === 'orbit') e.preventDefault(); });
+  canvas.addEventListener('contextmenu', e => { if (mode === 'orbit' || e.ctrlKey) e.preventDefault(); });
   addEventListener('pointerup', () => drag = null);
   canvas.addEventListener('pointerup', e => {
     if (menuOpen || e.pointerType === 'touch' || !downPt) return;
     const moved = Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y);
-    downPt = null;
-    if (props.sliding) { const c = props.sliding.c; if (props.release()) return; props.hover = null;
-      if (mode === 'walk') { props.lift(c); if (canvas.requestPointerLock) try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (_) {} } else if (c.p.furn) { const l = document.pointerLockElement === canvas; askAbout(c, l ? 0 : (e.clientX / innerWidth) * 2 - 1, l ? 0 : -(e.clientY / innerHeight) * 2 + 1); } else flashToast(`${c.p.name}: drag to move it, R to turn it`, 2600);
+    downPt = null; if (band) { bandEnd(e.clientX, e.clientY); return; }
+    if (props.sliding) { const c = props.sliding.c; if (props.release()) return; props.hover = null; if (c.group && mode !== 'walk') return;
+      if (mode === 'walk' && (!c.kind || props.isChosen(c))) { props.lift(c); if (canvas.requestPointerLock) try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (_) {} } else if (c.p.furn) { const l = document.pointerLockElement === canvas; askAbout(c, l ? 0 : (e.clientX / innerWidth) * 2 - 1, l ? 0 : -(e.clientY / innerHeight) * 2 + 1); } else flashToast(`${c.p.name}: drag to move it, R to turn it`, 2600);
       doorCue.hidden = true; return; }
     if (tour.on || moved > 6) return;
-    if (mode !== 'walk') { const l = document.pointerLockElement === canvas, nx = l ? 0 : (e.clientX / innerWidth) * 2 - 1, ny = l ? 0 : -(e.clientY / innerHeight) * 2 + 1, c = e.button === 0 && crateAt(nx, ny); if (c) askAbout(c, nx, ny); return; }
+    if (mode !== 'walk') { const l = document.pointerLockElement === canvas, nx = l ? 0 : (e.clientX / innerWidth) * 2 - 1, ny = l ? 0 : -(e.clientY / innerHeight) * 2 + 1, c = e.button === 0 && crateAt(nx, ny); if (c && props.isChosen(c)) return; if (e.button === 0) props.clear(); if (c) askAbout(c, nx, ny); return; }
     const locked = document.pointerLockElement === canvas;
     const nx = locked ? 0 : (e.clientX / innerWidth) * 2 - 1;
     const ny = locked ? 0 : -(e.clientY / innerHeight) * 2 + 1;
     useAt(nx, ny);
   });
-  canvas.addEventListener('pointercancel', () => { props.release(); downPt = null; });
+  canvas.addEventListener('pointercancel', () => { props.release(); downPt = null; band = null; bandEl.hidden = true; });
   let lastHoverCheck = 0;
   addEventListener('mousemove', e => {
     if (menuOpen) {
@@ -275,6 +297,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
       return;
     }
     if (document.pointerLockElement === canvas) { (mode === 'walk' ? look : flyLook)(e.movementX, e.movementY); wake(); return; }
+    if (band) { if (!band.lock) bandTo(e.clientX, e.clientY); return; }
     if (props.sliding) { if (props.sliding.moved || (downPt && Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) > 6)) { doorCue.hidden = true; props.slideTo((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1, mode === 'walk'); } return; }
     if (drag) {
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
@@ -285,9 +308,9 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
       const now = performance.now();
       if (now - lastHoverCheck > 70) {
         lastHoverCheck = now;
-        const nx = (e.clientX / innerWidth) * 2 - 1, ny = -(e.clientY / innerHeight) * 2 + 1, c = props.held ? null : crateAt(nx, ny), hit = c || props.held || mode !== 'walk' ? null : findDoorHit(nx, ny, 8.5);
+        const nx = (e.clientX / innerWidth) * 2 - 1, ny = -(e.clientY / innerHeight) * 2 + 1, many = e.ctrlKey || e.metaKey, c = props.held ? null : crateAt(nx, ny, many), hit = c || props.held || many || mode !== 'walk' ? null : findDoorHit(nx, ny, 8.5);
         props.hover = c; canvas.classList.toggle('door-hover', !!hit || !!c);
-        doorCue.textContent = c ? props.cue(c, mode) : hit ? (hit.d.open ? 'Click to close door' : 'Click to open door') : '';
+        doorCue.textContent = c ? many ? `Click to ${props.isChosen(c) ? 'take it out' : 'select it'}, drag to select many` : props.cue(c, mode) : hit ? (hit.d.open ? 'Click to close door' : 'Click to open door') : '';
         doorCue.hidden = !hit && !c;
       }
     } else if (canvas.classList.contains('door-hover')) {
@@ -367,7 +390,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
       lookT.id = null; e.preventDefault(); return;
     }
     for (const t of e.changedTouches) {
-      if (lookT.id === null && !tour.on && !props.held && !props.sliding) { const nx = (t.clientX / innerWidth) * 2 - 1, ny = -(t.clientY / innerHeight) * 2 + 1, c = crateAt(nx, ny); if (c && props.grabs(c)) props.grab(c, nx, ny); }
+      if (lookT.id === null && !tour.on && !props.held && !props.sliding) { const nx = (t.clientX / innerWidth) * 2 - 1, ny = -(t.clientY / innerHeight) * 2 + 1, c = crateAt(nx, ny); if (c && props.grabs(c) && (!props.adding || props.isChosen(c))) props.grab(c, nx, ny); }
       if (lookT.id === null) { lookT.id = t.identifier; lookT.x = lookT.sx = t.clientX; lookT.y = lookT.sy = t.clientY; lookT.t0 = performance.now(); }
     }
     e.preventDefault();
@@ -395,8 +418,8 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     if (e.targetTouches.length < 2) pinchDist = 0;
     for (const t of e.changedTouches) {
       if (t.identifier === lookT.id) {
-        if (props.release()) { lookT.id = null; continue; }
-        if (mode !== 'walk' && !tour.on && performance.now() - lookT.t0 < 280 && Math.hypot(t.clientX - lookT.sx, t.clientY - lookT.sy) < 10) { const nx = (t.clientX / innerWidth) * 2 - 1, ny = -(t.clientY / innerHeight) * 2 + 1, c = crateAt(nx, ny); if (c && c.p.furn) askAbout(c, nx, ny); }
+        { const g = props.sliding && props.sliding.c; if (props.release()) { lookT.id = null; continue; } if (g && props.adding && performance.now() - lookT.t0 < 280) { props.mark(crateAt((t.clientX / innerWidth) * 2 - 1, -(t.clientY / innerHeight) * 2 + 1, true), false); lookT.id = null; continue; } }
+        if (mode !== 'walk' && !tour.on && performance.now() - lookT.t0 < 280 && Math.hypot(t.clientX - lookT.sx, t.clientY - lookT.sy) < 10) { const nx = (t.clientX / innerWidth) * 2 - 1, ny = -(t.clientY / innerHeight) * 2 + 1, c = crateAt(nx, ny); if (c && props.adding) props.mark(c); else if (c && c.p.furn) askAbout(c, nx, ny); }
         if (mode === 'walk' && !tour.on && performance.now() - lookT.t0 < 280 && Math.hypot(t.clientX - lookT.sx, t.clientY - lookT.sy) < 10) {
           useAt((t.clientX / innerWidth) * 2 - 1, -(t.clientY / innerHeight) * 2 + 1);
         }
@@ -419,7 +442,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   });
 
   // ---------- game controller (Gamepad API) ----------
-  let gpConnected = false, gpPollId = null, gpPrev = [], gpMenuAxis = 0;
+  let gpConnected = false, gpPollId = null, gpPrev = [], gpMenuAxis = 0, gpBarAxis = '';
   const gpDead = (v, d = 0.15) => Math.abs(v) < d ? 0 : Math.sign(v) * Math.pow((Math.abs(v) - d) / (1 - d), 1.35);
   const steamBtn = $('#steamBtn'), steamNote = $('#steamNote'), linked = 'Steam Controller connected: left stick walks, right stick or trackpad looks, A opens doors';
   const steam = HT.createSteam({ onInput: () => wake(400), onChange: on => { if (on) gpConnected = true; else gpConnected = !!activePad(); steamBtn.classList.toggle('on', on); steamBtn.querySelector('.st-label').textContent = on ? 'Steam Controller connected' : 'Connect Steam Controller'; if (on) steamNote.hidden = true; flashToast(on ? linked : 'Steam Controller disconnected', on ? 5000 : 2200); } });
@@ -429,9 +452,9 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     steamNote.textContent = r === 'busy' ? 'Another program is holding the controller. Close Steam and try again.' : r === 'cancelled' ? 'No controller was chosen. On Linux you can also hold its Menu button (≡) for one second, then press any button.' : 'This browser would not open the device list. On Linux, hold the controller\u2019s Menu button (≡) for one second, then press any button.'; steamNote.hidden = false; });
   const pollGamepadWake = () => {
     const gp = navigator.getGamepads && [...navigator.getGamepads()].find(g => g && (g.axes.slice(0, 4).some(a => Math.abs(a) > 0.16) || g.buttons.some(b => b.pressed) || (steam.isSteam(g) && g.mapping !== 'standard' && (g.axes[6] || g.axes[7]))));
-    if (gp) wake(400);
+    if (gp) wake(400); if (performance.now() - last > 90) readGamepad(0);   // a browser that stops drawing a still picture must not miss a quick press
   };
-  const padOn = () => { gpConnected = true; if (!gpPollId) gpPollId = setInterval(pollGamepadWake, 120); };
+  const padOn = () => { gpConnected = true; if (!gpPollId) gpPollId = setInterval(pollGamepadWake, 50); };
   addEventListener('gamepadconnected', e => { if (/motion sensors/i.test(e.gamepad.id)) return; padOn(); if (steam.isSteam(e.gamepad) && !steam.live) { steamBtn.hidden = false; steamBtn.classList.add('on'); steamBtn.querySelector('.st-label').textContent = 'Steam Controller connected'; steamNote.hidden = true; } flashToast(steam.isSteam(e.gamepad) ? linked : 'Game controller connected', 5000); wake(); });
   addEventListener('gamepaddisconnected', () => { if (!steam.live) { steamBtn.classList.remove('on'); steamBtn.querySelector('.st-label').textContent = 'Connect Steam Controller'; steamBtn.hidden = !steam.canConnect; } gpConnected = !!activePad(); if (!gpConnected && gpPollId) { clearInterval(gpPollId); gpPollId = null; } flashToast('Game controller disconnected'); });
   if (activePad()) padOn();
@@ -451,28 +474,37 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
       if (edge(12) || (axisDir === -1 && gpMenuAxis !== -1)) { setMenuIdx(menuIdx - 1); out.active = true; }
       else if (edge(13) || (axisDir === 1 && gpMenuAxis !== 1)) { setMenuIdx(menuIdx + 1); out.active = true; }
       gpMenuAxis = axisDir;
+      if (edge(4)) HT.show.step(-1); if (edge(5)) HT.show.step(1);   // L1 and R1 leaf through the pictures
       if (edge(0) || edge(9)) { closeStartMenu(menuIdx === 0 ? 'tour' : 'roam'); out.active = true; }
       gpPrev = gp.buttons.map(b => !!(b && b.pressed));
       return out;
     }
+    if (gp.buttons.some(b => b && b.pressed) || lx || ly || rx || ry || pad.x || pad.y) byPad(true);
+    if (tools.inside()) {   // the toolbar has the controller until B or Start
+      const h = lx < -0.5 ? 'left' : lx > 0.5 ? 'right' : ly < -0.5 ? 'up' : ly > 0.5 ? 'down' : '', d = edge(14) ? 'left' : edge(15) ? 'right' : edge(12) ? 'up' : edge(13) ? 'down' : h && h !== gpBarAxis ? h : ''; gpBarAxis = h;
+      if (d) tools.go(d); else if (edge(0)) tools.go('ok'); else if (edge(1)) tools.go('back'); else if (edge(9)) tools.leave();
+      gpPrev = gp.buttons.map(b => !!(b && b.pressed)); out.active = true; wake(400); return out;
+    }
     if (lx || ly || rx || ry || df || ds || pad.x || pad.y) { roamGlide = null; out.active = true; $('#hint').classList.add('gone'); }
-    if (edge(9)) { tour.on ? endTour() : startTour(); out.active = true; }
+    if (edge(9)) { props.shut(); tools.enter(); out.active = true; }
     if (edge(8)) { toggleMode(); out.active = true; }
-    if (edge(3)) { out.active = true; if (!tour.on && !(props.held && !props.held.p.furn)) { props.shut(); const c = props.undo(); flashToast(c ? `${c.p.name} put back` : 'Nothing to undo', 1800); } }   // the last piece of furniture hidden or moved
-    if (edge(5)) { nextTime(); out.active = true; }
+    if (edge(3)) { out.active = true; if (props.asked) props.answer('hide'); else if (props.chosen && !props.held && !tour.on) props.forAll(mode === 'walk' ? 'move' : 'turn'); else if (!tour.on && !(props.held && !props.held.p.furn)) undoLast(); }   // the last piece of furniture hidden or moved
+    if (edge(5)) { props.asked ? props.answer('more') : nextTime(); out.active = true; }
     if (edge(11)) { flipLamps(); out.active = true; }
-    if (edge(0) || edge(2) || edge(17)) {
+    if (edge(2) && !tour.on && (foldAt(true) || props.held)) out.active = true;   // X folds and unfolds tables
+    else if (edge(0) || edge(2) || edge(17)) {
       out.active = true;
       if (tour.on) tourNext();
-      else if (props.asked) props.answer('hide');
+      else if (props.asked) props.answer('move');
       else if (mode === 'walk') tryToggleCenterDoor();
-      else { const c = crateAt(0, 0); if (c && c.p.furn) askAbout(c, 0, 0); }
+      else { const c = crateAt(0, 0, props.adding); if (c && props.adding) props.mark(c); else if (c && c.p.furn) askAbout(c, 0, 0); }
     }
     if (edge(1)) {
       out.active = true;
       if (tour.on) toggleTourPause();
-      else if (props.asked) props.answer('move');
+      else if (props.asked) props.shut();
       else if (props.held) props.turn();
+      else if (props.clear()) ;
       else if (mode === 'walk') player.pitch = 0;
       else fly.pitch = 0;
     }
@@ -557,6 +589,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     const r = P.rooms[+sel.value]; const c = seeds[r.no] || r.c; const [x, z] = findFree(c[0], c[1]);
     player.x = x; player.z = z; player.vx = player.vz = 0; camY = heightAt(x, z) + EYE; player.yaw = bestYaw(x, z); player.pitch = -0.08; if (mode !== 'walk') toggleMode(); sel.value = ''; sel.blur(); wake();
   });
+  { const m = tools.menu('mnuRooms', 'Rooms', { cls: 'bp-rooms' }), go = v => () => { sel.value = v; sel.dispatchEvent(new Event('change')); }; P.rooms.map((q, i) => [q, i]).sort((a, b) => parseInt(a[0].no) - parseInt(b[0].no)).forEach(([q, i]) => m.act('go' + q.no, `<b>${q.no}</b> ${title(q.name)}`, go(String(i)))); m.head('Classroom 102, inside the walls'); views.forEach((v, i) => m.act('goV' + i, v[0], go('v' + i))); }
   // overview labels
   const labels = $('#labels');
   labels.innerHTML = P.rooms.map(r => r.sf < 120 ? `<div class="lab sm" data-no="${r.no}" title="${title(r.name)}"><b>${r.no}</b></div>` : `<div class="lab" data-no="${r.no}"><b>${title(r.name)}</b><span>${r.no} · ${r.sf} sf</span></div>`).join('');
@@ -578,7 +611,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     props.drop(); props.release(); props.hover = null; props.armed = null;
     if (mode === 'walk' && tour.on) endTour();
     mode = mode === 'walk' ? 'orbit' : 'walk';
-    modeBtn.textContent = mode === 'walk' ? 'Overview' : 'Walk inside';
+    modeBtn.textContent = mode === 'walk' ? 'Overview' : 'Walk inside'; tools.shut();
     ceilGroup.visible = C.street.visible = mode === 'walk'; labels.hidden = mode === 'walk' || labelsOff;
     document.body.classList.toggle('orbiting', mode === 'orbit');
     modeBtn.blur(); fly.vx = fly.vy = fly.vz = 0; fly.fast = false; fly.to = null; player.vx = player.vz = 0;
@@ -590,11 +623,9 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   modeBtn.addEventListener('click', toggleMode);
   // overview only: hide or show the room labels
   let labelsOff = false;
-  { const b = document.createElement('button'); b.id = 'tglLabels'; b.textContent = 'Hide labels'; b.setAttribute('aria-pressed', 'false'); $('#acts').insertBefore(b, modeBtn);
-    b.addEventListener('click', () => { labelsOff = !labelsOff; labels.hidden = mode === 'walk' || labelsOff; b.textContent = labelsOff ? 'Show labels' : 'Hide labels'; b.setAttribute('aria-pressed', labelsOff); b.blur(); wake(); }); }
-
-  { const b = document.createElement('button'); b.id = 'tglWhole'; b.textContent = 'Reset view'; b.title = 'Fly back to where the whole building is in view'; $('#acts').insertBefore(b, modeBtn);
-    b.addEventListener('click', () => { b.blur(); fly.vx = fly.vy = fly.vz = 0; fly.to = { t: 0, a: { x: fly.x, y: fly.y, z: fly.z, yaw: wrapA(fly.yaw), pitch: fly.pitch }, b: flyHome() }; wake(); }); }
+  const MV = tools.menu('mnuView', 'View');
+  MV.act('tglWhole', 'See the whole building', () => { if (mode === 'walk') toggleMode(); fly.vx = fly.vy = fly.vz = 0; fly.to = { t: 0, a: { x: fly.x, y: fly.y, z: fly.z, yaw: wrapA(fly.yaw), pitch: fly.pitch }, b: flyHome() }; wake(); });
+  { const b = MV.flip('tglLabels', 'Room names in overview', true, on => { labelsOff = !on; labels.hidden = mode === 'walk' || labelsOff; b.set(on); wake(); }); const m = MV.flip('tglMap', 'Floor plan', !document.body.classList.contains('touch-ui'), on => { document.body.classList.toggle('no-map', !on); $('#mapbox').classList.toggle('collapsed', !on); m.set(on); if (on) { drawBase(); mapKey = ''; drawMap(); } wake(); }); }
 
   // ---------- resize ----------
   function resize() { const w = innerWidth, h = innerHeight; stage.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); drawBase(); mapKey = ''; updateOrientation(); wake(); }
@@ -606,29 +637,32 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   rad.init(C.light); rad.attach(scene); await relight(); window.__stats = { ...C.stats };
 
   // ---------- presentation toggles: empty room (nothing that is not fastened to a wall) and no centre tables ----------
-  { const st = { free: false, tables: false }, tagged = [];
+  { const st = { free: false, tables: false, chairs: false, teacher: false }, tagged = [];   // true = taken away
     scene.traverse(o => { if (o.userData.tags && o.isMesh) tagged.push(o); });
     root.children.forEach(o => { if (o.userData.tags && !o.isMesh) tagged.push(o); });
+    const off = tags => tags.includes('teacher') ? st.teacher : tags.some(t => st[t]);   // the teacher can stand in an empty room too
     const apply = () => {
-      tagged.forEach(o => { o.visible = !o.userData.tags.some(t => st[t] || (t === 'tables' && st.free)); });
-      const off = tags => tags.some(x => st[x] || (x === 'tables' && st.free)), left = tagRects.filter(t => !off(t.tags)); coll2.fill(0); left.forEach(t => markInto(coll2, ...t.r)); props.setFurniture(left.map(t => t.r)); props.setOff(off); props.check();
+      tagged.forEach(o => { o.visible = !off(o.userData.tags); });
+      const left = tagRects.filter(t => !off(t.tags)); coll2.fill(0); left.forEach(t => markInto(coll2, ...t.r)); props.setFurniture(left.map(t => t.r)); props.setOff(off); props.check();
       if (typeof player !== 'undefined' && blocked(player.x, player.z)) { const f = findFree(player.x, player.z); if (f) { player.x = f[0]; player.z = f[1]; } }
-      bF.setAttribute('aria-pressed', st.free); bT.setAttribute('aria-pressed', st.tables || st.free);
-      bF.textContent = st.free ? 'Show furniture' : 'Empty room'; bT.textContent = (st.tables || st.free) ? 'Show tables' : 'Hide tables';
-      bT.disabled = st.free; bT.style.opacity = st.free ? 0.5 : 1;
+      bT.set(!st.tables && !st.free); bC.set(!st.chairs && !st.free); bP.set(!st.teacher); bF.set(st.free);
       updateShadows(); relight({ variant: st.free ? 2 : st.tables ? 1 : 0 });
     };
-    const mk = (id, label) => { const b = document.createElement('button'); b.id = id; b.textContent = label; b.setAttribute('aria-pressed', 'false'); $('#acts').insertBefore(b, $('#mode')); return b; };
-    $('#acts').insertBefore(props.btn, $('#mode'));
-    const bF = mk('tglFree', 'Empty room'), bT = mk('tglTables', 'Hide tables');
-    bF.title = 'Remove everything that is not fastened to a wall'; bT.title = 'Remove only the tables in the centre collaborative space';
-    bF.addEventListener('click', () => { st.free = !st.free; apply(); bF.blur(); });
-    bT.addEventListener('click', () => { st.tables = !st.tables; apply(); bT.blur(); });
+    const flip = k => on => { if (st.free && k !== 'teacher') { st.free = false; st.tables = st.chairs = true; } st[k] = !on; apply(); };
+    const F = tools.menu('mnuFurniture', 'Furniture');
+    F.head('Show'); const bT = F.flip('tglTables', 'Folding tables', true, flip('tables')), bC = F.flip('tglChairs', 'Chairs', true, flip('chairs')), bP = F.flip('tglTeacher', 'Teacher', true, flip('teacher')), bF = F.flip('tglFree', 'Empty rooms', false, on => { st.free = on; if (!on) st.tables = st.chairs = false; apply(); }); bF.title = 'Takes away everything that is not fastened to a wall';
+    F.head('Move'); const bS = F.flip('tglSnap', 'Snapping', props.snap, on => { props.snap = on; bS.set(on); flashToast(on ? 'Tables link up and chairs nest when they are close' : 'Snapping is off', 2400); }); bS.title = 'Tables link edge to edge, folded tables and chairs nest';
+    F.act('actFold', 'Fold all tables', () => { const n = props.foldAll(1); flashToast(n ? `${n} tables folded` : 'Every table is folded already', 2200); }); F.act('actOpen', 'Open all tables', () => { const n = props.foldAll(0); if (n) flashToast(`${n} tables opened`, 2200); });
+    F.act('actUndo', 'Undo the last change', undoLast, 'Z').dataset.stay = 1; F.act('actHome', 'Put everything back', () => { props.restore(); flashToast('Every piece is back in its place', 2200); });
+    F.note('Click a table or a chair to move, fold or hide it. Hold Ctrl and click, or drag a box, to select several and move them together.', 'mouse-only');
+    { const m = tools.menu('tglProps', 'Props', { btn: props.btn, panel: props.panel }); void m; props.done = () => tools.shut(); }
+    const toggles = { get: k => st[k], set: (k, v) => { st[k] = v; }, apply }, L = tools.menu('mnuLayouts', 'Layouts', { cls: 'bp-layouts', fill: () => lay.draw() }); L.done = () => tools.shut();
+    const lay = HT.createLayouts({ props, rooms: P.rooms, roomAt, title, toast: flashToast, menu: L, toggles, here: () => mode === 'walk' ? roomAt(player.x, player.z) : fly.y < 13 ? roomAt(fly.x, fly.z) : null }); window.__lay = lay;
     window.__tog = st; window.__applyTog = apply;
-    { const T_ = [['day', 'Day'], ['golden', 'Golden hour'], ['night', 'Night']], bD = mk('tglTime', T_[0][1]), bL = mk('tglLamps', 'Lights on'); bD.title = 'Change the time of day (T)'; bL.title = 'Switch the building\u2019s lights on or off (L)'; bL.setAttribute('aria-pressed', 'true');
-      const time = k => { relight({ time: k }); bD.textContent = T_.find(t => t[0] === k)[1]; }, lamps = on => { relight({ lamps: on }); bL.textContent = on ? 'Lights on' : 'Lights off'; bL.setAttribute('aria-pressed', on); };
-      const next = () => { const i = T_.findIndex(t => t[0] === rad.time); time(T_[(i + 1) % 3][0]); flashToast(T_[(i + 1) % 3][1], 1600); }; nextTime = next; flipLamps = () => { lamps(!rad.lamps); flashToast(rad.lamps ? 'Lights on' : 'Lights off', 1600); };
-      bD.addEventListener('click', () => { next(); bD.blur(); }); bL.addEventListener('click', () => { flipLamps(); bL.blur(); }); window.__light = { time, lamps, rad, relight }; }
+    { const N = { day: 'Day', golden: 'Golden hour', night: 'Night' }, K = Object.keys(N), G = tools.menu('mnuLight', 'Light', { cls: 'bp-light' }); G.head('Time of day'); const time = k => { relight({ time: k }); pT.set(k); }, pT = G.pick(Object.entries(N), 'day', time); pT.id = 'tglTime';
+      const lamps = on => { relight({ lamps: on }); bL.set(on); }, bL = G.flip('tglLamps', 'Lights', true, lamps, 'L'); G.note('T changes the time of day.', 'mouse-only');
+      nextTime = () => { const k = K[(K.indexOf(rad.time) + 1) % 3]; time(k); flashToast(N[k], 1600); }; flipLamps = () => { lamps(!rad.lamps); flashToast(rad.lamps ? 'Lights on' : 'Lights off', 1600); }; window.__light = { time, lamps, rad, relight }; }
+    ['mnuRooms', 'mnuFurniture', 'tglProps', 'mnuLayouts', 'mnuLight', 'mnuView'].forEach(id => tools.bar.insertBefore($('#' + id), tools.bar.querySelector('.bar-gap')));   // in the order people need them
   }
 
   // ---------- guided tour: zero-backtrack clockwise walkthrough with smooth easing and auto-opening doors ----------
@@ -639,7 +673,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
       { yaw: -H, pitch: 0.02, label: 'Upcoming classes', text: 'The board by the door lists the next eight classes, so visitors can see what is coming up and sign up.' },
       { yaw: -0.15, pitch: -0.32, label: 'Stairs and lift', text: 'The entry well drops 3 ft to the sidewalk. Two short stair flights and a lift make the lobby accessible.' } ] },
     { p: [[96, 27], [88, 31]], title: 'Collaborative Room 101', views: [
-      { yaw: H, label: 'Main room', text: 'Rolling tables face the 100 in. TV on the far wall, with a 55 in. repeater TV mounted high on the center column so rear tables have a clear view.' },
+      { yaw: H, label: 'Main room', text: 'Thirty folding tables with two chairs each face the 100 in. TV on the far wall, with a 55 in. repeater TV mounted high on the center column so rear tables have a clear view.' },
       { yaw: 2.2, pitch: 0.03, label: '75 in. TV and classroom windows', text: 'A second TV hangs between classrooms 104 and 105, beside the two interior windows that look into 104.' },
       { yaw: -0.32, pitch: -0.05, label: 'Waiting area', text: 'Two four-top tables, a couch and the Community Announcements board, with the lift landing kept clear.' } ] },
     { p: [[90, 14]], title: 'Coffee bar', views: [
@@ -649,11 +683,11 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
       { yaw: -H, pitch: -0.08, label: 'Janitorial station', text: 'A utility tub and floor mop sink by the door, a mop and broom rail, a mop bucket and a shelf of cleaning supplies.' },
       { yaw: 0, pitch: -0.05, label: 'Storage shelving', text: 'Black metal garage shelving runs along the south wall for materials and class supplies. The north wall is kept clear for the class props.' },
       { yaw: 1.75, pitch: 0.35, label: 'Open ceiling', text: 'There is no drop ceiling here: the room is open to the 12 ft deck, with the steel beams, ductwork and LED strip lights exposed. The IT room is walled off at the far end.' } ] },
-    { p: [[50, 12.5], [37, 12.5], [37, 10.2], [35, 7.4]], title: 'IT / AV room 107A', views: [
-      { yaw: 0.15, pitch: 0.05, label: 'Racks', text: 'The network rack (firewall, switches, Wi-Fi) and the AV rack that drives all three collaborative-room TVs, fed by a cable tray overhead.' },
+    { p: [[50, 12.5], [35.2, 12.5], [35.2, 8.2], [34.2, 6.5]], title: 'IT / AV room 107A', views: [
+      { yaw: 0.5, pitch: 0.02, label: 'One shared rack', text: 'Internet, Wi-Fi and the players that drive all three collaborative-room TVs share a single rack, fed by a cable tray overhead.' },
       { yaw: H, label: 'Demarc backboard', text: 'The internet provider comes in on a fire-rated plywood backboard, next to the dedicated 20 A circuits for the equipment.' },
-      { yaw: -H, pitch: -0.15, label: 'Control desk', text: 'A desk with a screen for switching the TVs between laptops and class slides, with a mini-split above to keep the room cool.' } ] },
-    { p: [[37, 10.2], [37, 14.5], [33.3, 14.5], [33.3, 22.4], [26.8, 22.4], [26.8, 12.2], [17, 12.2]], yaw: 0.35, pitch: 0.05, title: 'Restrooms', text: 'Four single-user restrooms off the north corridor, two of them ADA accessible.' },
+      { yaw: -0.38, pitch: -0.16, label: 'Standing desk', text: 'A narrow standing desk with one screen and a mini PC for looking after the system, with a cushioned mat to stand on.' } ] },
+    { p: [[35.2, 8.2], [35.2, 14.5], [33.3, 14.5], [33.3, 22.4], [26.8, 22.4], [26.8, 12.2], [17, 12.2]], yaw: 0.35, pitch: 0.05, title: 'Restrooms', text: 'Four single-user restrooms off the north corridor, two of them ADA accessible.' },
     { p: [[3.5, 11.4], [-2.5, 11.4], [-5, 22.5]], title: 'Warming Kitchen 113', views: [
       { yaw: PI_, pitch: -0.12, label: 'Range wall', text: 'A 30 in. gas range with an over-the-range microwave, between base and upper cabinets.' },
       { yaw: -H, label: 'Sink wall', text: 'A double sink and a dishwasher for cleanup after classes and events.' },
@@ -678,7 +712,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     { p: [[52, 42.6], [42.4, 42.6], [42.4, 48.2], [43.2, 49.5]], title: 'Classroom 105 · electrical', views: [
       { yaw: -1.72, pitch: 0.02, label: 'East wall', text: 'Five practice stations on open studs behind clear acrylic: an outlet, a switch and a light fixture each, wired so you can see inside the boxes.' },
       { yaw: -1.22, pitch: 0.05, label: 'Breaker panel', text: 'Each station has its own labeled breaker. Students shut off their station before they start work.' },
-      { yaw: 2.35, pitch: -0.1, label: 'Conference table', text: 'A 10 ft table with a power hub and a 75 in. TV on the west wall for the lesson part of the class.' } ] },
+      { yaw: 2.35, pitch: -0.1, label: 'Class table', text: 'Four of the folding tables pushed together into one 4 1/2 x 9 ft table, with a 75 in. TV on the west wall for the lesson part of the class.' } ] },
     { p: [[42.4, 48.2], [42.4, 42.6], [61.5, 42.6], [61.5, 48], [61.5, 55.5]], title: 'Classroom 104 · doors and windows', views: [
       { yaw: -H, label: 'East wall', text: 'Practice windows and doors with full trim. Click or tap the doors to swing them while you practice locks and hinges.' },
       { yaw: PI_, label: 'South wall', text: 'OSB sheets hang on a French cleat between the openings, so they can be lifted off to reach the framing.' },
@@ -745,9 +779,9 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     const pi = Math.max(0, tour.i - 1);
     snapToStop(pi, pi === tour.i ? 0 : viewsOf(TOUR[pi]).length - 1);
   };
-  const tourBtn = document.createElement('button'); tourBtn.id = 'tglTour'; tourBtn.textContent = 'Guided tour'; tourBtn.setAttribute('aria-pressed', 'false'); $('#acts').insertBefore(tourBtn, $('#acts').firstChild);
-  tourBtn.addEventListener('click', () => { tour.on ? endTour() : startTour(); tourBtn.blur(); });
-  const menuHudBtn = document.createElement('button'); menuHudBtn.id = 'btnMenu'; menuHudBtn.textContent = 'Menu'; menuHudBtn.title = 'Return to the starting title screen'; $('#acts').insertBefore(menuHudBtn, tourBtn);
+  const tourBtn = document.createElement('button'); tourBtn.id = 'tglTour'; tourBtn.textContent = 'Guided tour'; tourBtn.setAttribute('aria-pressed', 'false'); tools.top(tourBtn, $('#mnuRooms'));
+  tourBtn.addEventListener('click', () => { tools.shut(); tour.on ? endTour() : startTour(); tourBtn.blur(); });
+  const menuHudBtn = document.createElement('button'); menuHudBtn.id = 'btnMenu'; menuHudBtn.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6 1.4 7.2h1.9v6.6h3.5V9.6h2.4v4.2h3.5V7.2h1.9z"/></svg>Start menu'; menuHudBtn.title = 'Back to the start menu and its pictures'; tools.top(menuHudBtn, tourBtn);
   $('#tcEnd').addEventListener('click', endTour);
   $('#tcNext').addEventListener('click', e => { e.currentTarget.blur(); tourNext(); });
   $('#tcBack').addEventListener('click', e => { e.currentTarget.blur(); tourBack(); });
@@ -778,6 +812,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     }
   }
   function openStartMenu() {
+    tools.leave();
     props.drop();
     if (tour.on) endTour();
     if (mode !== 'walk') toggleMode();
@@ -926,11 +961,11 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
       // door proximity indicator for crosshair (pointer-lock) & mobile Door button
       if (!tour.on && (document.pointerLockElement === canvas || document.body.classList.contains('touch-ui')) && now - lastCueCheck > 90) {
         lastCueCheck = now;
-        const crate = props.held ? null : crateAt(0, 0), hit = crate || props.held ? null : findDoorHit(0, 0, 8.5), lockd = document.pointerLockElement === canvas; if (lockd) props.hover = crate;
+        const crate = props.held ? null : crateAt(0, 0, ctrl || props.adding), hit = crate || props.held ? null : findDoorHit(0, 0, 8.5), lockd = document.pointerLockElement === canvas; if (lockd) props.hover = crate;
         crossEl.classList.toggle('door-near', !!hit || !!crate);
-        mDoorBtn.classList.toggle('ready', !!hit || !!crate || !!props.held); { const t = props.held ? 'Put down' : crate ? (props.grabs(crate) ? 'Carry' : 'Options') : 'Door'; if (mDoorBtn.textContent !== t) mDoorBtn.textContent = t; }
+        mDoorBtn.classList.toggle('ready', !!hit || !!crate || !!props.held); { const t = props.held ? 'Put down' : crate ? props.adding ? 'Select' : (props.grabs(crate) ? 'Carry' : 'Options') : 'Door'; if (mDoorBtn.textContent !== t) mDoorBtn.textContent = t; }
         if (document.pointerLockElement === canvas) {
-          doorCue.textContent = crate ? `${crate.p.name}: click to ${props.grabs(crate) ? 'carry' : 'hide or move'}` : hit ? (hit.d.open ? 'Click or press E to close' : 'Click or press E to open') : '';
+          doorCue.textContent = crate ? ctrl || props.adding ? `${crate.p.name}: ${document.body.classList.contains('pad') ? 'A' : 'click'} to ${props.isChosen(crate) ? 'take it out' : 'select it'}` : props.isChosen(crate) ? 'Click to carry all of them' : crate.kind === 'table' ? `${crate.p.name}: ${document.body.classList.contains('pad') ? 'A' : 'click'} for options, X to ${crate.f ? 'unfold' : 'fold'}` : `${crate.p.name}: ${document.body.classList.contains('pad') ? 'A' : 'click'} to ${props.grabs(crate) ? 'carry' : 'move or hide'}` : hit ? (hit.d.open ? 'Click or press E to close' : 'Click or press E to open') : '';
           doorCue.hidden = !hit && !crate;
         }
       }
@@ -954,7 +989,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
       const locked = document.pointerLockElement === canvas;
       if (props.sliding && locked) {   // with the mouse held to look, a crate follows the centre dot while the button is down
         const a = fly.from; if (props.sliding.moved || Math.abs(fly.yaw - a[3]) + Math.abs(fly.pitch - a[4]) > 0.02 || Math.hypot(fly.x - a[0], fly.y - a[1], fly.z - a[2]) > 0.3) { camera.updateMatrixWorld(); if (active) props.slideTo(0, 0, false); } }
-      else if (locked && now - lastCueCheck > 90) { lastCueCheck = now; const c = crateAt(0, 0); props.hover = c; crossEl.classList.toggle('door-near', !!c); doorCue.textContent = c ? props.cue(c, mode) : ''; doorCue.hidden = !c; }
+      else if (locked && now - lastCueCheck > 90) { lastCueCheck = now; const c = crateAt(0, 0, ctrl || props.adding); props.hover = c; crossEl.classList.toggle('door-near', !!c); doorCue.textContent = c ? props.cue(c, mode) : ''; doorCue.hidden = !c; }
       const r = fly.y < 13 ? roomAt(fly.x, fly.z) : null; nameRoom(r, r ? `${title(r.name)} ${r.no}` : 'Overview');
       labels.hidden = labelsOff || fly.y < 10;   // below the wall tops the labels would only float on the walls; the corner tag names the room
       if (active) {
@@ -968,6 +1003,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     genDoors.forEach(d => { const t = d.open ? 1 : 0; if (Math.abs(t - d.ang) > 0.002) { d.ang += (t - d.ang) * Math.min(1, dt * 6); d.pivot.rotation.y = d.thO * 0.985 * d.ang; active = true; } });
     swingDoors.forEach(d => { const t = d.open ? 1.5 : 0; if (Math.abs(t - d.ang) > 0.002) { d.ang += (t - d.ang) * Math.min(1, dt * 6); d.pivot.rotation.y = d.base + (d.hingeLeft ? -1 : 1) * d.ang; active = true; } });
 
+    if (!menuOpen && props.frame(dt, camera.position)) active = true;
     stage.walking = mode === 'walk'; if (stage.eye(dt, mode !== 'walk')) active = true;
     if ((!active || menuOpen) && renderedFrames > 2) return;   // the pictures cover the building while the menu is open
     renderedFrames++;
@@ -984,6 +1020,6 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   requestAnimationFrame(frame);
   $('#loading').hidden = true; document.body.classList.remove('opening'); HT.show.start();
   window.__ready = true;
-  window.__p = player; window.__stage = stage; window.__doors = genDoors; window.__allDoors = { gen: genDoors, rest: restDoors, swing: swingDoors };
+  window.__p = player; window.__fly = fly; window.__stage = stage; window.__doors = genDoors; window.__allDoors = { gen: genDoors, rest: restDoors, swing: swingDoors };
 }).catch(e => { console.error(e); fail('Something went wrong while opening the building. Please reload the page, or try a recent version of Chrome, Edge or Firefox.'); });
 }

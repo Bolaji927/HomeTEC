@@ -1,8 +1,9 @@
-"""The home screen pictures: path-traced photographs of the building, mostly at night with the lights on.
+"""The home screen pictures: path-traced photographs of the building, some at night with the lights on, some on a sunny day.
    blender -b work/hometec.blend -P home.py -- [width] [samples] [names, or all] [outdir]"""
 import bpy, sys, os, math, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import cyclesgpu as gpu; from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__)); WORK = HERE + '/work'; a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; W = int(a[0]) if a else 2560; SPP = int(a[1]) if len(a) > 1 else 1024; OUT = a[3] if len(a) > 3 else WORK + '/home'; os.makedirs(OUT, exist_ok=True)
-# name: camera, what it looks at, width of view in degrees, sky, exposure, lens opening (0 = all sharp), distance in focus
+# name: camera, what it looks at, width of view in degrees, sky, exposure, lens opening (0 = all sharp), distance in focus, and for some where the sun stands, how hazy the air in the big room is, how bright the lamps are and a door to swing
+DIRECTOR = (9.05, 24.78, (6, 24.3, 9.1, 25.1), 0)   # the door of office 115: hinge, where it stands when open, and how far to leave it open in degrees
 SHOTS = dict(
     street=((137.5, .9, -9.5), (112, 2.7, 24), 66, 'dusk', .5, 0, 30),
     alley=((139, 1.6, 47), (112, 2.6, 17), 62, 'night', .6, 0, 30),
@@ -11,12 +12,18 @@ SHOTS = dict(
     entry=((127.5, .6, 20.6), (110, 1.7, 11.6), 60, 'dusk', .5, .015, 14),
     doors=((52.6, 4.9, 41.7), (65.6, 4.4, 56.5), 54, 'dusk', .5, .012, 12),
     doors2=((60.2, 5.0, 45.6), (68.4, 4.1, 58), 74, 'dusk', .4, .01, 12),
-    tables=((97, 4.6, 40.5), (50, 4.0, 26), 62, 'dusk', .45, .02, 26),
+    tables=((95.5, 6.3, 40.3), (50, 2.6, 27), 66, 'dusk', .8, .02, 26),
     workshop=((80.6, 5.0, 37.5), (83.5, 3.8, 58), 62, 'dusk', .45, .02, 14),
     kitchen=((-15.2, 4.4, 11.6), (-6.4, 4.2, 20.5), 58, 'dusk', .5, .012, 14),
     lobby=((94, 5.2, 31), (110, 3.4, 8), 66, 'golden', .55, .02, 22),
-    walls=((98.8, 5, 47.2), (112, 4.2, 62), 66, 'dusk', .4, .02, 14))
-SKY = dict(night=('qwantani_night_puresky', .25, 60), dusk=('qwantani_dusk_2_puresky', .32, 150), golden=('qwantani_sunset_puresky', 1, 0))
+    sunny=((156, 2.4, 4), (113, 3.4, 26), 58, 'day', -.1, 0, 40),
+    rays=((90.5, 4.8, 25.4), (116, 4.5, 37), 64, 'day', .6, 0, 30, dict(sun=(100, 42, 21), haze=.0085, lamps=.4)),
+    director=((9.29, 5.0, 22.67), (3, 3.9, 20.0), 74, 'day', .3, .03, 5.5, dict(door=DIRECTOR)),
+    cubicles=((11.95, 5.3, 45.2), (11.95, 4.0, 60), 74, 'day', .3, .01, 12),
+    electrical=((34, 5.2, 63.4), (48, 3.9, 50), 66, 'day', .3, .012, 13),
+    operations=((16.4, 5.2, 24.4), (21.4, 3.8, 16.5), 70, 'day', .3, .01, 7),
+    inside=((98.8, 5.2, 46.4), (110, 4.2, 62), 72, 'day', .3, .01, 13))
+SKY = dict(night=('qwantani_night_puresky', .25, 60), dusk=('qwantani_dusk_2_puresky', .32, 150), golden=('qwantani_sunset_puresky', 1, 0), day=('kloofendal_48d_partly_cloudy_puresky', 1, 0))
 names = list(SHOTS) if len(a) < 3 or a[2] == 'all' else a[2].split(',')
 sc = bpy.context.scene; gpu.on(sc, SPP, True); c = sc.cycles; c.max_bounces = 16; c.glossy_bounces = 8; c.transmission_bounces = 8; c.transparent_max_bounces = 32; c.sample_clamp_indirect = 20; c.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; c.denoising_prefilter = 'ACCURATE'; c.use_adaptive_sampling = SPP > 200; c.adaptive_threshold = .006
 sc.render.resolution_x, sc.render.resolution_y = W, W * 9 // 16; sc.render.resolution_percentage = 100
@@ -55,26 +62,30 @@ def wet(m, amount):
     damp = N.new('ShaderNodeMath'); damp.operation = 'MULTIPLY'; damp.inputs[1].default_value = .42; r = p.inputs['Roughness']; L.new(r.links[0].from_socket, damp.inputs[0]) if r.links else setattr(damp.inputs[0], 'default_value', r.default_value); L.new(mix('FLOAT', pool, damp.outputs[0], .025), r)
     for n in N:
         if n.type == 'NORMAL_MAP': s = n.inputs[0].default_value; L.new(mix('FLOAT', pool, s, .02), n.inputs[0])
-done = {}
+done, damp = {}, []
 for o in bpy.data.objects:
     if o.type != 'MESH' or not o.get('street') or not o.data.materials: continue
     m = o.data.materials[0]; v = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', v); z = v.reshape(-1, 3)[:, 2]
     if m.name.split('-')[-1].split('.')[0] in ('aggregate', 'slab', 'asphalt') and np.median(z) < -2.4:
         if m.name not in done: done[m.name] = q = m.copy(); wet(q, 1 if 'aggregate' in m.name else .75)
-        o.data = o.data.copy(); o.data.materials[0] = done[m.name]
+        o.data = o.data.copy(); damp.append((o.data, m, done[m.name]))
 print('wet', list(done))
 
 # ---------- sky ----------
 w = sc.world; N, L = w.node_tree.nodes, w.node_tree.links; bg = next(n for n in N if n.type == 'BACKGROUND'); env = N.new('ShaderNodeTexEnvironment'); mp = N.new('ShaderNodeMapping'); tc = N.new('ShaderNodeTexCoord'); L.new(tc.outputs['Generated'], mp.inputs[0]); L.new(mp.outputs[0], env.inputs[0])
 for i in (0, 1):
     for k in list(bg.inputs[i].links): L.remove(k)
-tn = N.new('ShaderNodeMix'); tn.data_type = 'RGBA'; tn.blend_type = 'MULTIPLY'; tn.inputs[0].default_value = 1; L.new(env.outputs[0], tn.inputs[6]); L.new(tn.outputs[2], bg.inputs[0])
+tn = N.new('ShaderNodeMix'); tn.data_type = 'RGBA'; tn.blend_type = 'MULTIPLY'; tn.inputs[0].default_value = 1; top = N.new('ShaderNodeMix'); top.data_type = 'RGBA'; top.blend_type = 'DARKEN'; top.inputs[0].default_value = 1; top.inputs[7].default_value = (6, 6, 6, 1); L.new(env.outputs[0], top.inputs[6]); L.new(top.outputs[2], tn.inputs[6]); L.new(tn.outputs[2], bg.inputs[0])
 # the lamps on the front of the building, and the three over the sign
+lamps = []
 def spot(x, y, z, tx, ty, tz, watt, cone, col, r=.12):
-    l = bpy.data.lights.new('Street lamp', 'SPOT'); l.energy = watt; l.color = col; l.spot_size = math.radians(cone); l.spot_blend = .7; l.shadow_soft_size = r; o = bpy.data.objects.new('Street lamp', l); o.location = (x, -z, y); o.rotation_euler = Vector((tx - x, -(tz - z), ty - y)).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(o)
+    l = bpy.data.lights.new('Street lamp', 'SPOT'); l.energy = watt; l.color = col; l.spot_size = math.radians(cone); l.spot_blend = .7; l.shadow_soft_size = r; o = bpy.data.objects.new('Street lamp', l); o.location = (x, -z, y); o.rotation_euler = Vector((tx - x, -(tz - z), ty - y)).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(o); lamps.append(o)
 for y, z in ((6.6, 45.3), (6.3, 15.49), (8.2, 76.8), (8.2, 88)): spot(117.45, y - .45, z, 116.6, y - 8, z, 2600, 125, (1, .72, .42))
 for z in (21.6, 24.5, 27.4): spot(117.6, 9.0, z, 115.6, 6.2, z, 900, 95, (1, .86, .68), .06)
-sun = bpy.data.objects['Sun golden hour']; bpy.data.objects['Sun day'].hide_render = True
+sun, noon = bpy.data.objects['Sun golden hour'], bpy.data.objects['Sun day']
+# a little dust in the air of the big room, so that the sun draws beams through the windows
+hz = bpy.data.materials.new('Haze'); hz.use_nodes = True; hn = hz.node_tree.nodes; hn.clear(); dust = hn.new('ShaderNodeVolumeScatter'); dust.inputs['Anisotropy'].default_value = .55; hz.node_tree.links.new(dust.outputs[0], hn.new('ShaderNodeOutputMaterial').inputs['Volume'])
+bpy.ops.mesh.primitive_cube_add(size=1, location=(82.5, -32.7, 5.4)); air = bpy.context.object; air.scale = (62.4, 24, 10.6); air.data.materials.append(hz)
 for o in bpy.data.objects:
     if o.type == 'LIGHT' and o.data.type == 'AREA' and o.data.cycles.is_portal: o.hide_render = False
 
@@ -88,11 +99,30 @@ def develop(path, out, ev):
     for r, k in ((5, .05), (22, .03), (90, .022)): add = add + blur(hot, max(1, int(r * s))) * k
     yy, xx = np.mgrid[0:h_, 0:w_]; v = 1 - .22 * np.clip(((xx / w_ - .5) ** 2 + (yy / h_ - .5) ** 2) * 2, 0, 1) ** 1.4; rng = np.random.default_rng(1); px[..., :3] = np.maximum((q + add) * v[..., None], 0) * (1 + rng.normal(0, .012, (h_, w_, 1))); im.pixels.foreach_set(px.ravel().astype(np.float32)); im.update()
     st = sc.render.image_settings; st.file_format = 'PNG'; st.color_depth = '8'; vs = sc.view_settings; vs.view_transform = 'AgX'; vs.look = 'AgX - Medium High Contrast'; vs.exposure = ev; im.save_render(out, scene=sc); st.file_format = 'OPEN_EXR'; st.color_depth = '16'; bpy.data.images.remove(im)
+glow = [(q, q.default_value) for m in bpy.data.materials if m.name.startswith('glow') and principled(m) for q in [principled(m).inputs['Emission Strength']]]
+def swing(hx, hz, box, deg):
+    """turns a door that stands wide open toward shut; -> what puts it back"""
+    back = []; a = math.radians(90 - deg)
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or not o.get('ajar'): continue
+        v = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', v); w = v.reshape(-1, 3).copy(); x, z = w[:, 0], -w[:, 1]; k = (x > box[0]) & (x < box[2]) & (z > box[1]) & (z < box[3]) & (w[:, 2] < 7.4)
+        if not k.any(): continue
+        dx, dz = x[k] - hx, z[k] - hz; w[k, 0] = hx + dx * math.cos(a) - dz * math.sin(a); w[k, 1] = -(hz + dx * math.sin(a) + dz * math.cos(a)); o.data.vertices.foreach_set('co', w.ravel()); o.data.update(); back.append((o.data, v))
+    def undo():
+        for d, v in back: d.vertices.foreach_set('co', v); d.update()
+    return undo
 for n in names:
-    p, t, fov, sky, ev, ap, fd = SHOTS[n]; f, k, rot = SKY[sky]; env.image = bpy.data.images.load(f'{HERE}/cache/sky/{f}.hdr', check_existing=True); bg.inputs[1].default_value = k; mp.inputs['Rotation'].default_value[2] = math.radians(rot); sun.hide_render = sky != 'golden'; tn.inputs[7].default_value = dict(dusk=(.68, .84, 1.18, 1), night=(.42, .62, 1.3, 1)).get(sky, (1, 1, 1, 1))
+    p, t, fov, sky, ev, ap, fd = SHOTS[n][:7]; more = SHOTS[n][7] if len(SHOTS[n]) > 7 else {}; day = sky == 'day'; f, k, rot = SKY[sky]; env.image = bpy.data.images.load(f'{HERE}/cache/sky/{f}.hdr', check_existing=True); bg.inputs[1].default_value = k; mp.inputs['Rotation'].default_value[2] = math.radians(rot); sun.hide_render = sky != 'golden'; noon.hide_render = not day; air.hide_render = not more.get('haze'); dust.inputs['Density'].default_value = more.get('haze', 0)
+    q = more.get('sun', (100, 74, 62)); noon.rotation_euler = Vector((q[0], -q[2], q[1])).to_track_quat('Z', 'Y').to_euler(); noon.data.color = (1, .9, .76)
+    for me, dry, w8 in damp: me.materials[0] = dry if day else w8
+    for o in lamps: o.hide_render = day
+    for i, v in glow: i.default_value = v * more.get('lamps', 1)
+    shut = swing(*more['door']) if 'door' in more else None
+    tn.inputs[7].default_value = dict(dusk=(.68, .84, 1.18, 1), night=(.42, .62, 1.3, 1)).get(sky, (1, 1, 1, 1))
     P, T = Vector((p[0], -p[2], p[1])), Vector((t[0], -t[2], t[1])); d = T - P; flat = Vector((d.x, d.y, 0)); cam.location = P; cam.rotation_euler = flat.to_track_quat('-Z', 'Y').to_euler(); cam.data.angle = math.radians(fov); cam.data.shift_y = d.z / flat.length / (2 * math.tan(math.radians(fov) / 2))   # level camera with a shifted lens: walls stay upright
     cam.data.dof.use_dof = ap > 0; cam.data.dof.focus_distance = fd; cam.data.dof.aperture_fstop = cam.data.lens / 1000 / max(ap * .3, 1e-4)
     sc.render.filepath = f'{OUT}/{n}.exr'; bpy.ops.render.render(write_still=True); develop(f'{OUT}/{n}.exr', f'{OUT}/{n}.png', ev); print('picture', n, flush=True)
+    if shut: shut()
     # the page carries them as AVIF
     import subprocess, shutil
     if OUT == WORK + '/home' and shutil.which('ffmpeg'): os.makedirs(HERE + '/../src/data/home', exist_ok=True); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'{OUT}/{n}.png', '-vf', 'scale=out_color_matrix=bt709:out_range=pc,format=yuv444p', '-color_range', 'pc', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'iec61966-2-1', '-c:v', 'libaom-av1', '-still-picture', '1', '-crf', '5', '-b:v', '0', '-cpu-used', '4', '-row-mt', '1', f'{HERE}/../src/data/home/{n}.avif'], check=True)

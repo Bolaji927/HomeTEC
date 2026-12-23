@@ -18,5 +18,5 @@ HT.show = (() => {
   const mark = i => { at = i; btns.forEach((b, k) => b.classList.toggle('on', k === i)); name.textContent = pics[i].alt; };
   mark(0); pics[0].classList.add('near', 'go');
   addEventListener('keydown', e => { if (!open()) return; if (e.key === 'ArrowRight') go(at + 1); else if (e.key === 'ArrowLeft') go(at - 1); });
-  return { start: queue, go, get at() { return at; } };
+  return { start: queue, go, step: d => { if (open()) go(at + d); }, get at() { return at; } };
 })();
