@@ -1,10 +1,10 @@
 /* Classroom 105: boat-shaped walnut conference table, nine meeting chairs, 75 in. TV, and the open electrical practice wall. */
 HT.models.push(C => {
-  const { THREE, K, F, CEIL, markRect, tagBegin, tagEnd } = C, { mat, M, R, at, stamp, print, extr, FF, HP } = K, PI = Math.PI;
+  const { THREE, K, F, CEIL, markRect, tagBegin, tagEnd, piece } = C, { mat, M, R, at, stamp, print, extr, FF, HP } = K, PI = Math.PI;
 
   // ---------------------------------------------- conference table ----------------------------------------------
   tagBegin('free');
-  { const A = at(40.5, 0, 56, 0), L = 5, H = 2.48, side = s => { const p = []; for (let i = 0; i <= 24; i++) { const u = -1 + i / 12; p.push([u * L, s * (2 - 0.26 * u * u)]); } return p; };
+  piece('conference', { name: 'Conference table' }, () => { const A = at(40.5, 0, 56, 0), L = 5, H = 2.48, side = s => { const p = []; for (let i = 0; i <= 24; i++) { const u = -1 + i / 12; p.push([u * L, s * (2 - 0.26 * u * u)]); } return p; };
     const outline = k => side(-1).concat(side(1).reverse()).map(([x, y]) => [x * (1 - k / L), y * (1 - k / 2)]);
     const top = extr(outline(0), 0.09, { bevel: 0.016 }); top.rotateX(-HP); A.add(top, M.walnut, 0, H - 0.09, 0);
     const under = extr(outline(0.09), 0.055, { bevel: 0.02 }); under.rotateX(-HP); A.add(under, M.black, 0, H - 0.145, 0);   // shadow line under the top
@@ -17,9 +17,9 @@ HT.models.push(C => {
       [0.12, 0.2].forEach(px => u.b(px - 0.012, 0.015, 0.0, px + 0.012, 0.02, 0.1, M.steel, 0.001)); u.b(0.29, 0.015, 0.0, 0.41, 0.021, 0.1, M.steelDk, 0.002); u.b(0.44, 0.016, 0.03, 0.455, 0.02, 0.045, M.ledB, 0); const lid = u.sub(0, 0.014, -0.14, 0, -1.9); lid.slab(0, 0, 0.17, 1.0, 0.016, 0.33, M.alu, 0.03, 0.005); });
     // what a meeting leaves behind: a drawing set, carafe and glasses
     F.paperStack(A, 1.0, H, 1.05, 0.15, 3); F.mug(A, 3.5, H, -1.0, M.navy, 0.4); F.mug(A, -0.7, H, 0.95, M.ceramic, 2);
-    A.lathe(0, H, 0, [[0, 0.01], [0.17, 0.01], [0.2, 0.05], [0.19, 0.3], [0.1, 0.52], [0.095, 0.7], [0.12, 0.78]], mat(0xcfe3ea, { transparent: true, opacity: 0.32, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false }), 28); A.slab(0, H, 0, 1.0, 0.02, 0.62, M.oakDk, 0.08, 0.006); [[-0.34, 0.12], [0.34, -0.1]].forEach(([x, z]) => A.lathe(x, H + 0.02, z, [[0, 0.01], [0.09, 0.01], [0.1, 0.03], [0.115, 0.32]], M.glass, 20)); }
-  markRect(35.5, 54, 45.5, 58);
-  [36.75, 39.25, 41.75, 44.25].forEach(x => { F.meetChair(x, 52.95, PI, true); F.meetChair(x, 59.05, 0, true); }); F.meetChair(46.55, 56, HP, true);
+    A.lathe(0, H, 0, [[0, 0.01], [0.17, 0.01], [0.2, 0.05], [0.19, 0.3], [0.1, 0.52], [0.095, 0.7], [0.12, 0.78]], mat(0xcfe3ea, { transparent: true, opacity: 0.32, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false }), 28); A.slab(0, H, 0, 1.0, 0.02, 0.62, M.oakDk, 0.08, 0.006); [[-0.34, 0.12], [0.34, -0.1]].forEach(([x, z]) => A.lathe(x, H + 0.02, z, [[0, 0.01], [0.09, 0.01], [0.1, 0.03], [0.115, 0.32]], M.glass, 20));
+    markRect(35.5, 54, 45.5, 58); });
+  { let n = 0; const seat = (x, z, r) => piece(`meet${n++}`, { name: 'Chair' }, () => F.meetChair(x, z, r, true)); [36.75, 39.25, 41.75, 44.25].forEach(x => { seat(x, 52.95, PI); seat(x, 59.05, 0); }); seat(46.55, 56, HP); }
   tagEnd();
   { const A = at(31.0, 5.14, 56, HP); A.b(-1.2, -0.8, 0, 1.2, 0.8, 0.1, M.graphite, 0.02); F.tv(A.sub(0, 0, 0.1), 5.44, 3.07, F.slide); F.soundbar(A, 2.8, -1.78); markRect(31, 53.28, 31.35, 58.72); }
 

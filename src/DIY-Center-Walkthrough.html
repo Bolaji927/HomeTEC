@@ -41,14 +41,16 @@ html,body{height:100%;margin:0;overflow:hidden;background:#bcd6e8;color:var(--in
 #mapbox small{display:block;font-size:12px;color:#4a5157;margin-top:4px}
 #hint{position:fixed;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(29,33,37,.88);color:#fff;padding:16px 20px;border-radius:12px;text-align:center;pointer-events:none;transition:opacity .4s;max-width:min(380px,calc(100vw - 32px))}
 #hint b{display:block;font-size:17px;margin-bottom:6px}
+#hint b.in{display:inline;font-size:inherit;margin:0}
 #hint kbd{font:600 12px Archivo,sans-serif;border:1px solid rgba(255,255,255,.5);border-radius:4px;padding:1px 5px}
 #hint.gone{opacity:0}
 .touch-only{display:none}
 @media (pointer:coarse){.touch-only{display:block}.mouse-only{display:none}}
 #cross{position:fixed;z-index:1;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none;transition:transform .12s,background .12s}
 #cross.door-near{transform:scale(1.6);background:var(--accent)}
-body.orbiting #cross,body.touring #cross{display:none}
-body:not(.orbiting) #tglLabels{display:none}
+body.orbiting:not(.aim) #cross,body.touring #cross{display:none}
+@media (max-width:1400px){body.orbiting:not(.touch-ui) #acts{gap:5px}body.orbiting:not(.touch-ui) #acts button{padding-left:8px;padding-right:8px}}
+body:not(.orbiting) #tglLabels,body:not(.orbiting) #tglWhole{display:none}
 #doorCue{position:fixed;z-index:2;left:50%;top:calc(50% + 18px);transform:translateX(-50%);background:rgba(29,33,37,.84);color:#fff;font:600 12px Archivo,system-ui,sans-serif;padding:4px 10px;border-radius:99px;pointer-events:none;white-space:nowrap}
 #tourCard{position:fixed;z-index:3;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));width:min(480px,calc(100vw - 32px));background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px 16px 12px;box-shadow:0 10px 30px rgba(0,0,0,.18);font:400 14px/1.45 Archivo,system-ui,sans-serif;color:var(--ink);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 #tourCard[hidden]{display:none}
@@ -98,9 +100,10 @@ body:not(.menu-open) #showBar{opacity:0;visibility:hidden;pointer-events:none}
 body.opening #startMenu .sm-btn{opacity:.55;cursor:default}
 @media (max-width:760px),(max-height:430px){#showBar{display:none}}
 @media (prefers-reduced-motion:reduce){#show img,#show img.go{animation:none;transition:none}}
-/* On-screen mobile maneuver controls (shown on touch devices in walk mode) */
+/* On-screen mobile maneuver controls (shown on touch devices) */
 #mCtrl{position:fixed;inset:0;z-index:3;pointer-events:none;display:none}
-body.touch-ui:not(.orbiting):not(.touring) #mCtrl{display:block}
+body.touch-ui:not(.touring) #mCtrl{display:block}
+body.orbiting #mDoor,body.orbiting #mLevel,body:not(.orbiting) #mUp,body:not(.orbiting) #mDown{display:none}
 #mJoy{position:fixed;left:max(18px,env(safe-area-inset-left,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));width:116px;height:116px;border-radius:50%;background:rgba(29,33,37,.32);border:2px solid rgba(255,255,255,.68);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:auto;touch-action:none;box-shadow:0 6px 20px rgba(0,0,0,.22)}
 #mJoy::before{content:'▲';position:absolute;top:7px;left:50%;transform:translateX(-50%);font-size:9px;color:rgba(255,255,255,.65);pointer-events:none}
 #mJoy::after{content:'▼';position:absolute;bottom:7px;left:50%;transform:translateX(-50%);font-size:9px;color:rgba(255,255,255,.65);pointer-events:none}
@@ -197,6 +200,45 @@ body.menu-open #head,body.menu-open #acts,body.menu-open #tag,body.menu-open #ma
  #startMenu .sm-btn .sm-sub{font-size:11px}
  #startMenu .sm-foot{font-size:10.5px}
 }
+/* planning crates */
+#propPanel{z-index:5;width:286px;padding:6px;overflow:auto;box-shadow:0 10px 30px rgba(15,22,30,.22);background:rgba(255,255,255,.96)}
+#propPanel[hidden],#crateBar[hidden]{display:none}
+#propPanel label{display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding:7px 8px;border-radius:7px;cursor:pointer}
+#propPanel label:hover{background:rgba(29,33,37,.06)}
+#propPanel input{width:18px;height:18px;margin:0;accent-color:var(--accent);flex:none;cursor:pointer}
+#propPanel b{display:block;font-size:14px;font-weight:650;line-height:1.25}
+#propPanel small{display:block;font-size:12px;color:#4a5157;font-variant-numeric:tabular-nums}
+#propPanel .pp-all{border-bottom:1px solid var(--line);border-radius:7px 7px 0 0;margin-bottom:4px}
+#propPanel .pp-row{display:flex;align-items:center;gap:4px}
+#propPanel .pp-n{display:flex;align-items:center;gap:4px;flex:none;padding-right:4px}
+#propPanel output{font-size:12px;min-width:40px;text-align:center;font-variant-numeric:tabular-nums}
+#propPanel button{font:600 13px Archivo,system-ui,sans-serif;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;height:32px;cursor:pointer}
+#propPanel button:hover:not(:disabled){border-color:var(--ink)}#propPanel button:disabled{opacity:.4;cursor:default}
+#propPanel button:focus-visible,#propPanel input:focus-visible,#crateBar button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#propPanel .pp-n button{width:28px;height:28px;font-size:16px;padding:0;line-height:1}
+#propPanel .pp-foot{display:flex;gap:6px;padding:8px 4px 4px;border-top:1px solid var(--line);margin-top:4px}
+#propPanel .pp-foot button{flex:1}
+#propPanel p{font-size:12px;line-height:1.4;color:#4a5157;margin:4px 6px 6px}
+#crateBar{position:fixed;z-index:4;left:50%;bottom:calc(64px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);padding:8px 8px 8px 14px;border-radius:12px;background:rgba(22,60,36,.93);color:#fff;box-shadow:0 6px 22px rgba(0,0,0,.28)}
+#crateBar.bad{background:rgba(132,24,16,.95)}
+#crateBar b{display:block;font-size:14px;line-height:1.3}#crateBar span{display:block;font-size:12.5px;line-height:1.35}
+#crateBar button{font:650 13px Archivo,system-ui,sans-serif;height:36px;padding:0 12px;border-radius:9px;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;cursor:pointer;white-space:nowrap;flex:none}
+#crateBar button:hover{background:rgba(255,255,255,.16)}
+#furnAsk,#furnChip{position:fixed;z-index:5;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 14px;border-radius:12px;background:rgba(29,33,37,.95);color:#fff;font:600 14px Archivo,system-ui,sans-serif;box-shadow:0 8px 26px rgba(0,0,0,.32);white-space:nowrap}
+#furnAsk[hidden],#furnChip[hidden]{display:none}
+#furnAsk b{font-weight:650;margin-right:6px}#furnChip span{margin-right:6px;font-variant-numeric:tabular-nums}
+#furnAsk button,#furnChip button{font:650 14px Archivo,system-ui,sans-serif;height:40px;padding:0 14px;border-radius:9px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;cursor:pointer}
+#furnAsk button[data-do="hide"]{background:#fff;color:var(--ink);border-color:#fff}
+#furnAsk button[data-do="no"]{border:0;padding:0;width:36px;font-size:20px;line-height:1}
+#furnAsk button:hover,#furnChip button:hover{background:rgba(255,255,255,.16)}#furnAsk button[data-do="hide"]:hover{background:#e9e6de}
+#furnAsk button:focus-visible,#furnChip button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#furnAsk kbd{font:600 11px Archivo,system-ui,sans-serif;opacity:.65;margin-left:5px;padding:1px 5px;border:1px solid currentColor;border-radius:4px}body.touch-ui #furnAsk kbd{display:none}
+#furnChip{z-index:3;left:16px;bottom:calc(92px + env(safe-area-inset-bottom,0px));padding:5px 5px 5px 12px;font-size:13px}#furnChip button{height:32px;padding:0 10px;font-size:13px}
+body.touch-ui #furnChip{bottom:auto;top:calc(64px + env(safe-area-inset-top,0px))}
+body.touch-ui #crateBar:not([hidden])~#furnChip{display:none}
+body.touring #furnAsk,body.touring #furnChip,body.menu-open #furnAsk,body.menu-open #furnChip,body.menu-open #crateBar,body.menu-open #propPanel{display:none}
+body.touch-ui #crateBar{bottom:auto;padding:6px 6px 6px 12px}
+body.touch-ui #crateBar b{white-space:nowrap}
 </style>
 </head><body class="menu-open opening">
 <div id="show">
@@ -225,7 +267,7 @@ body.menu-open #head,body.menu-open #acts,body.menu-open #tag,body.menu-open #ma
     <span class="sm-arrow" aria-hidden="true">▶</span>
     <span class="sm-copy">
      <span class="sm-label">Guided Tour</span>
-     <span class="sm-sub">Follow a 18-stop narrated walkthrough of every room</span>
+     <span class="sm-sub">Follow an 18-stop narrated walkthrough of every room</span>
     </span>
    </button>
    <button id="startRoamBtn" class="sm-btn" type="button" role="option" aria-selected="false">
@@ -252,7 +294,7 @@ body.menu-open #head,body.menu-open #acts,body.menu-open #tag,body.menu-open #ma
 <div id="tag" class="hud"><i></i><div><div id="room">Lobby 100</div><div id="roomsf">194 sq ft</div></div></div>
 <div id="mapbox" class="hud"><canvas id="map"></canvas><small>Tap the plan to jump there</small></div>
 <div id="hint"><b>Walk the first floor</b>
- <span class="mouse-only">Click and drag (or click to lock the mouse) to look. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, <kbd>Shift</kbd> to run, <kbd>M</kbd> for overview, <kbd>T</kbd> to change the time of day, <kbd>L</kbd> for the lights. Click any door to open or close it, connect a game controller, or press Guided tour.</span>
+ <span class="mouse-only">Click and drag (or click to lock the mouse) to look. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, <kbd>Shift</kbd> to run, <kbd>M</kbd> to fly over the building, <kbd>T</kbd> to change the time of day, <kbd>L</kbd> for the lights. Click any door to open or close it, turn on <b class="in">Props</b> to try out prop sizes, connect a game controller, or press Guided tour.</span>
  <span class="touch-only">Use the left thumbstick to walk, drag the right side to look, and tap Door to open or close doors.</span></div>
 <div id="toast" class="hud" hidden></div>
 <div id="mCtrl" aria-label="Touch movement controls">
@@ -260,6 +302,8 @@ body.menu-open #head,body.menu-open #acts,body.menu-open #tag,body.menu-open #ma
  <div id="mLookHint">Drag here to look</div>
  <div id="mActs">
   <button id="mDoor" type="button">Door</button>
+  <button id="mUp" type="button">Up</button>
+  <button id="mDown" type="button">Down</button>
   <button id="mRun" type="button" aria-pressed="false">Run</button>
   <button id="mLevel" type="button">Level</button>
   <button id="mMapTgl" type="button" aria-pressed="false">Map</button>
@@ -282,5 +326,6 @@ body.menu-open #head,body.menu-open #acts,body.menu-open #tag,body.menu-open #ma
 <script src="js/world.js"></script>
 <script type="text/plain" id="hometec">DATA</script>
 <script src="js/steam.js"></script>
+<script src="js/props.js"></script>
 <script src="js/app.js"></script>
 </body></html>

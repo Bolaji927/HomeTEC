@@ -1,7 +1,7 @@
-"""Re-lighting only part of the building. With ONLY=x0,z0,x1,z1 (feet on the plan) set, light already worked out for every surface outside that
+"""Re-lighting only part of the building. With ONLY=x0,z0,x1,z1 (feet on the plan; more rectangles after a ;, and a w at the end of one takes only surfaces that lie wholly within it) set, light already worked out for every surface outside that
 rectangle is kept from the last run, and only the rest is baked again. Used by 3_build.py, 4_light.py and 4_volume.py."""
 import os, pickle, shutil, numpy as np
-ONLY = [float(v) for v in os.environ['ONLY'].split(',')] if os.environ.get('ONLY') else None
+ONLY = [([float(v) for v in r.rstrip('w').split(',')], r.endswith('w')) for r in os.environ['ONLY'].split(';')] if os.environ.get('ONLY') else None
 def fingerprints(parts, charts, LW, LH):
     """for every light-map piece: a key made of its place, size and direction, and the parts that own it"""
     own = np.full((LH, LW), -1, np.int32); out = {}
@@ -25,9 +25,9 @@ def match(work, parts, charts, LW, LH):
     """-> [(old x, old y, new x, new y, w, h)] for pieces to copy, and the set of parts that need baking"""
     O = pickle.load(open(work + '/old/scene.pkl', 'rb')); a = {}
     for i, (k, *_ ) in fingerprints(O['parts'], O['charts'], O['LW'], O['LH']).items(): a.setdefault(k, []).append(i)
-    copy, todo, inside, lost = [], set(), 0, 0; x0, z0, x1, z1 = ONLY
+    copy, todo, inside, lost = [], set(), 0, 0
     for i, (k, pi, lo, hi) in fingerprints(parts, charts, LW, LH).items():
-        near = hi[0] > x0 and lo[0] < x1 and hi[2] > z0 and lo[2] < z1; inside += near
+        near = any((lo[0] > x0 and hi[0] < x1 and lo[2] > z0 and hi[2] < z1) if whole else (hi[0] > x0 and lo[0] < x1 and hi[2] > z0 and lo[2] < z1) for (x0, z0, x1, z1), whole in ONLY); inside += near
         if near or not a.get(k): todo.add(pi); lost += not near; continue
         j = a[k].pop(0); copy.append((*O['charts'][j][:2], *charts[i]))
     print(f'light kept for {len(copy)} pieces; {inside} inside the rectangle and {lost} changed elsewhere to bake, in {len(todo)} parts')

@@ -43,7 +43,7 @@ def erased(lo, hi): c = (lo + hi) / 2; return any(all(b[i] < c[i] < b[i + 3] for
 
 def extras(drop, wall):
     """drop(x, y, z): height of the first surface under a point; wall(x, y, z, dx, dz): the point where a sideways ray meets a wall"""
-    o = []; put = lambda a, M, free=False: o.append(dict(asset=a, m=M, slots={}, tags=['free'] if free else None, grp=None))
+    o = []; put = lambda a, M, free=False: o.append(dict(asset=a, m=M, slots={}, tags=['free'] if free else None, piece=free or None, grp=None))
     on = lambda a, x, y, z, ry=0, k=1, free=False, **q: put(a, T(x, drop(x, y, z), z, ry, k, **q), free)
     # kitchen: a real fruit bowl, lemons on a chopping board
     y = drop(-8.4, 4, 21.37); put('bowl', T(-8.4, y, 21.37, .5, 2.5)); [put(a, T(-8.4 + dx, y + dy, 21.37 + dz, r, k, rx=t)) for a, dx, dy, dz, r, k, t in (('apple', -.2, .17, .1, .4, 1, .2), ('apple', .17, .17, .16, 2, .95, -.3), ('lemon', .02, .2, -.24, 1, 1.05, 1.4), ('lime', -.22, .24, -.17, 2.3, 1.05, 1.2), ('lime', .25, .24, -.12, .3, 1, 1.5), ('apple', .0, .36, .0, 3, 1, .15), ('lemon', -.02, .34, .27, 2.6, 1, 1.5))]
@@ -57,9 +57,9 @@ def extras(drop, wall):
     E = lambda lx, lz: (96.62 - lz, 4.2, 45.35 + lx); S_ = lambda lx, lz: (94.47 - lx, 4.2, 65.12 - lz)
     on('lube', *E(8.25, .7), -HP); on('spray', *E(8.75, .8), -HP + .2); on('vice', *E(11.3, 1.62), -HP); on('torch', *E(12.6, .85), -HP + .4)
     on('spray', *S_(5.1, .9), math.pi + .15); on('lube', *S_(5.75, .8), 3.4); on('gloves', *S_(8.3, 1.2), 2.4)
-    on('plane', 79.2, 4, 50.55, .5, free=True); on('tape', 79.0, 4, 52.1, 2.2, free=True); on('gloves', 88.4, 4, 50.35, .9, free=True); on('clipboard', 88.3, 4, 55.2, .25, free=True)
+    on('plane', 79.2, 4, 50.55, .5, free='bench0/top'); on('tape', 79.0, 4, 52.1, 2.2, free='bench0/top'); on('gloves', 88.4, 4, 50.35, .9, free='bench1/top'); on('clipboard', 88.3, 4, 55.2, .25, free='bench1/top')
     # a plant in the middle of the long meeting table, sprays on nothing else: the rooms stay as planned
-    on('leafy3', 40.5, 4, 56, .6, 1.0, free=True)
+    on('leafy3', 40.5, 4, 56, .6, 1.0, free='conference')
     # fire alarm pulls by the workshop door
     for x, y, z, dx, dz in ((86.35, 4.0, 42, 0, 1),):
         q = wall(x, y, z, dx, dz)

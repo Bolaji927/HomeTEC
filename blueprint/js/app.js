@@ -93,7 +93,7 @@ const P = window.PLAN;
   P.rooms.push({ name: 'IT / AV ROOM', no: '107A', c: [35.0, 5.75], sf: 86, floor: 'sealed' });
   P.rooms.forEach(r => { if (r.no === '103') r.c = [r.c[0] + 2, r.c[1]]; if (r.no === '102') r.c = [r.c[0] + 2, r.c[1]]; });
   if (!P.doors.some(d => Math.abs(d.h[0] - 106.38) < 0.2 && Math.abs(d.h[1] - 44.79) < 0.3)) P.doors.push({ h: [106.38, 44.787], u: [-1, 0], n: [0, -1], w: 3.0, t0: -0.444, t1: 0.056 });
-const CEIL = 9, DECK = 12, DOOR_H = 7, EYE = 5.4, RAD = 0.9;
+const CEIL = 9, DECK = 12, DOOR_H = 7, DOOR_T = 8, EYE = 5.4, RAD = 0.9;
 const $ = s => document.querySelector(s);
 const loadImg = b64 => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = 'data:image/png;base64,' + b64; });
 const imgData = img => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); return x.getImageData(0, 0, c.width, c.height); };
@@ -126,9 +126,11 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
       if (cx >= 0 && cz >= 0 && cx < CW && cz < CH) grid[cz * CW + cx] = 1;
     }
   };
-  let curTags = null, tagStart = 0; const tagRects = [];   // furniture tagging: 'free' = not attached to a wall, 'tables' = centre collaborative tables
-  const markRect = (x0, z0, x1, z1) => { if (curTags) { tagRects.push({ tags: curTags, r: [x0, z0, x1, z1] }); markInto(coll2, x0, z0, x1, z1); } else markInto(coll, x0, z0, x1, z1); };
-  const tagBegin = (...tags) => { curTags = tags; tagStart = root.children.length; };
+  let curTags = null, tagStart = 0, curPiece = null, spans = []; const tagRects = [], pieces = {};   // furniture tagging: 'free' = not attached to a wall, 'tables' = centre collaborative tables
+  const markRect = (x0, z0, x1, z1) => { if (curTags) { tagRects.push({ tags: curTags, piece: curPiece, r: [x0, z0, x1, z1] }); markInto(coll2, x0, z0, x1, z1); } else markInto(coll, x0, z0, x1, z1); };
+  const tagBegin = (...tags) => { curTags = tags; tagStart = root.children.length; spans = []; };
+  // one piece of furniture that visitors can move or hide on its own. Everything built inside `make` belongs to it; an id like 'bench0/top' is what stands on bench0
+  const piece = (id, info, make) => { const up = curPiece, a = root.children.length; curPiece = id; if (info) pieces[id] = info; make(); spans.push([a, root.children.length, id]); curPiece = up; };
   { // move the 103/102 partition in the collision grid, room map and minimap floor
     const r103 = P.rooms.findIndex(r => r.no === '103') + 1;
     for (let x = 92.55; x < 93.2; x += 1 / CP) for (let z = 45.4; z < 65.05; z += 1 / CP) { const cx = Math.floor((x - G.x0) * CP), cz = Math.floor((z - G.y0) * CP); coll[cz * CW + cx] = 0; }
@@ -148,7 +150,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   { // unified structural column in Collaborative Room 101: clear legacy double-column pixels and mark clean square column
     for (let x = 55.25; x <= 57.85; x += 1 / CP) for (let z = 29.3; z <= 31.25; z += 1 / CP) { const cx = Math.floor((x - G.x0) * CP), cz = Math.floor((z - G.y0) * CP); if (cx >= 0 && cz >= 0 && cx < CW && cz < CH) coll[cz * CW + cx] = 0; }
     markInto(coll, 55.75, 29.75, 57.0, 31.0); }
-  const tagEnd = () => { for (let i = tagStart; i < root.children.length; i++) root.children[i].userData.tags = curTags; curTags = null; };
+  const tagEnd = () => { for (let i = tagStart; i < root.children.length; i++) { const s = spans.find(q => i >= q[0] && i < q[1]); root.children[i].userData.tags = curTags; if (s) root.children[i].userData.piece = s[2]; } curTags = null; };
   const dyn = [];   // rectangles that block only while their 'active' flag is set (closed restroom doors, open leaves)
   const blocked = (x, z) => {
     for (let a = 0; a < 12; a++) {
@@ -172,7 +174,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
   const root = new THREE.Group(); scene.add(root);
   const redrawSigns = []; let wake = () => {};
   const K = HT.createKit({ THREE, root, aniso: stage.aniso, redrawSigns });
-  const C = { THREE, P, K, root, stage, scene, G, CEIL, DECK, DOOR_H, markRect, markSeg, markInto, coll, dyn, blocked, roomAt, tagBegin, tagEnd, wake: ms => wake(ms) };
+  const C = { THREE, P, K, root, stage, scene, G, CEIL, DECK, DOOR_H, DOOR_T, markRect, markSeg, markInto, coll, dyn, blocked, roomAt, tagBegin, tagEnd, piece, pieces, wake: ms => wake(ms) };
   if (window.HT_EXPORT) HT_EXPORT.hook(C);
   HT.buildShell(C);
   (HT.models || []).forEach(build => build(C));
@@ -685,7 +687,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng)]).then(
       { yaw: -2.79, pitch: 0.92, label: 'Original skylight', text: 'Looking up above the counter and lobby: keeping the building\u2019s original skylights brings generous natural daylight deep into the space.' } ] },
     { p: [[87, 18.5], [79.5, 18.5], [79.5, 16.0], [62, 11]], title: 'Storage 107', views: [
       { yaw: -H, pitch: -0.08, label: 'Janitorial station', text: 'A utility tub and floor mop sink by the door, a mop and broom rail, a mop bucket and a shelf of cleaning supplies.' },
-      { yaw: 0, pitch: -0.05, label: 'Storage shelving', text: 'Black metal garage shelving runs along the north and south walls for materials and class supplies.' },
+      { yaw: 0, pitch: -0.05, label: 'Storage shelving', text: 'Black metal garage shelving runs along the south wall for materials and class supplies. The north wall is kept clear for the class props.' },
       { yaw: 1.75, pitch: 0.35, label: 'Open ceiling', text: 'There is no drop ceiling here: the room is open to the 12 ft deck, with the steel beams, ductwork and LED strip lights exposed. The IT room is walled off at the far end.' } ] },
     { p: [[50, 12.5], [37, 12.5], [37, 10.2], [35, 7.4]], title: 'IT / AV room 107A', views: [
       { yaw: 0.15, pitch: 0.05, label: 'Racks', text: 'The network rack (firewall, switches, Wi-Fi) and the AV rack that drives all three collaborative-room TVs, fed by a cable tray overhead.' },

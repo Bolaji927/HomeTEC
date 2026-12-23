@@ -60,7 +60,7 @@ class Building:
         for n in B.nodes:
             if n['up'] >= 0 and n['up'] in gone: gone.add(n['id']); continue
             r = replace(n, s) if replace else None
-            if r is not None: gone.add(n['id']); s.placed += [dict(asset=a, m=np.asarray(m, float), slots=sl or {}, tags=n['tags'], grp=n['grp']) for a, m, sl in r]
+            if r is not None: gone.add(n['id']); s.placed += [dict(asset=a, m=np.asarray(m, float), slots=sl or {}, tags=n['tags'], piece=n.get('piece'), grp=n['grp']) for a, m, sl in r]
         kids = {}; s.kidmats = kids
         s.parts = []; s.special = {}
         for i, m in enumerate(B.meshes):
@@ -75,7 +75,7 @@ class Building:
             if B.mats[m['mat']].get('surf') in ('brickPaint', 'brick', 'block'):   # walls built at an angle had their courses standing on end
                 e, d = p[t][:, 1:] - p[t][:, :1], u[t][:, 1:] - u[t][:, :1]; w = np.abs(e[..., 1])
                 if (np.abs(d[..., 0]) * w).sum() > 1.6 * (np.abs(d[..., 1]) * w).sum(): u = u[:, ::-1]
-            s.parts.append(dict(p=p, n=n, u=u, t=t, mat=q[0], tint=q[1], r=q[2], me=q[3], tags=m['tags'], grp=m['grp'], sp=m['sp'], ro=m['ro'], mir=m.get('mir'), vis=m['vis'], src=m, emissive=B.mats[m['mat']]))
+            s.parts.append(dict(p=p, n=n, u=u, t=t, mat=q[0], tint=q[1], r=q[2], me=q[3], tags=m['tags'], piece=m.get('piece'), grp=m['grp'], sp=m['sp'], ro=m['ro'], mir=m.get('mir'), vis=m['vis'], src=m, emissive=B.mats[m['mat']]))
         return s
     def node_mats(s, nid, surf=None):
         """materials used by the blueprint parts of a marker (to keep each chair's fabric, each tote's colour)"""

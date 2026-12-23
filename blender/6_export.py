@@ -38,11 +38,16 @@ for P in S['parts']:
     B.setdefault(key, []).append((p, n, u, P['t'].astype(np.int64), P['tint'], (P['r'], P['me']), P['uv2'], P))
 batches = []
 for k, L in B.items():
+    L.sort(key=lambda q: q[7].get('piece') or '')   # what belongs to one movable piece stays together, so the page can lift it out
     o = np.cumsum([0] + [len(q[0]) for q in L[:-1]]); cat = lambda i: np.concatenate([q[i] for q in L]); wide = lambda i, w: np.concatenate([np.broadcast_to(np.asarray(q[i], float), (len(q[0]), w)) for q in L])
     p = cat(0); org = [0, 0, 0]
     if k[5]: X = mat4(L[0][7]['src']['m']); p = (p - X[:3, 3]) @ X[:3, :3]; X = X.T.ravel().round(6).tolist()
     q = geo(p, cat(1), cat(2), np.concatenate([a[3] + b for a, b in zip(L, o)]), wide(4, 3), wide(5, 2), cat(6) if k[6] else None, ps=256 if k[7] == 'far' else 2048); q.update(g=k[0], tags=k[1], m=k[2], cast=k[3], ro=k[4]); batches.append(q)
     if k[5]: q['mir'] = X
+    v = i = 0; own = {}
+    for a in L: nm = a[7].get('piece'); s = own.setdefault(nm, [nm, v, 0, i, 0]); s[2] += len(a[0]); s[4] += a[3].size; v += len(a[0]); i += a[3].size
+    own.pop(None, None)
+    if own: q['own'] = list(own.values())
 # ---------- detailed models ----------
 keys = {}; models = []
 for key, parts in S['resolved'].items():
@@ -50,7 +55,7 @@ for key, parts in S['resolved'].items():
     for mi, tint, me, a in parts:
         gid = id(a['p']); big = np.abs(a['p']).max(); out.append(geo(a['p'], a['n'], a['u'] * uvscale(M[mi]), a['t'], tint, np.column_stack([np.broadcast_to(np.asarray(v, float).reshape(-1), len(a['p'])) for v in (a.get('r', 1), me)]), ao=a.get('ao'), ps=int(min(16384, 32768 / max(big, .5))), us=16384 if M[mi]['cls'] == 'atlas' else 4096) | dict(m=mi, cast=int(M[mi]['cls'] not in ('glow', 'glass', 'basic') and not a.get('nocast'))))
     models.append(out)
-placed = [[keys[q['key']], '+'.join(q['tags'] or []), q['m'][:3].T.ravel().round(5).tolist()] for q in S['placed']]
+placed = [[keys[q['key']], '+'.join(q['tags'] or []), q['m'][:3].T.ravel().round(5).tolist(), q.get('piece') or ''] for q in S['placed']]
 lid = []
 for g in J['roofs']: p, n, u, t = Blueprint.geo(BP := globals().setdefault('_bp', Blueprint()), g); lid.append(geo(p, n, u, t, 1, (1, 0)))
 
