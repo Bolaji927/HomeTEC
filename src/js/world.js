@@ -1,8 +1,8 @@
 /* Unpacks the building that was modelled and lit in Blender (blender/6_export.py) and puts it on the stage. */
 window.HT = window.HT || {};
 // every file the page needs travels inside it as one block of text
-HT.openFiles = async () => {
-  const el = document.getElementById('hometec'), text = el.textContent.trim(); el.remove();
+HT.openFiles = async (id = 'hometec') => {
+  const el = document.getElementById(id), text = el.textContent.trim(); el.remove();
   const bytes = Uint8Array.fromBase64 ? Uint8Array.fromBase64(text) : new Uint8Array(await (await fetch('data:application/octet-stream;base64,' + text)).arrayBuffer());
   const n = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true), index = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + n))), at = k => { const [o, l] = index[k]; return bytes.subarray(4 + n + o, 4 + n + o + l); };
   return { has: k => k in index, raw: at, unzip: async k => new Uint8Array(await new Response(new Blob([at(k)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),
@@ -46,9 +46,9 @@ HT.loadWorld = async ({ THREE, stage, files }) => {
   skirt.position.set(...W.skirt);
 
   // ---------- detailed models: stored once, copied to every place they stand, then joined by material and area ----------
-  // folding tables, nesting chairs and the teacher are not joined: units.js draws all the tables with one set of shapes, all the chairs with another
+  // folding tables and nesting chairs are not joined: units.js draws all the tables with one set of shapes, all the chairs with another
   const units = {}, unitParts = {}, loose = own => own && A.pieces[own] && A.pieces[own].kind;
-  { const parts = W.models.map(l => l.map(q => ({ ...q, s: shape(q) }))), bins = new Map(); W.models.forEach((l, k) => { if (/^(fbase|ftop|fpanel|nchair|nseat|teacher)$/.test(W.names[k])) unitParts[W.names[k]] = parts[k].map(q => ({ geo: geometry(q.s), far: q.far ? geometry(shape(q.far)) : null, mat: mats[q.m], cast: !!q.cast, depth: mats[q.m].userData.leaf ? depthFor(mats[q.m]) : null })); });
+  { const parts = W.models.map(l => l.map(q => ({ ...q, s: shape(q) }))), bins = new Map(); W.models.forEach((l, k) => { if (/^(fbase|ftop|fpanel|nchair|nseat)$/.test(W.names[k])) unitParts[W.names[k]] = parts[k].map(q => ({ geo: geometry(q.s), far: q.far ? geometry(shape(q.far)) : null, mat: mats[q.m], cast: !!q.cast, depth: mats[q.m].userData.leaf ? depthFor(mats[q.m]) : null })); });
     for (const [k, tags, M, own] of W.placed) if (loose(own) && !units[own]) units[own] = { kind: A.pieces[own].kind, name: A.pieces[own].name, tags: tags.split('+'), x: M[9], z: M[11], r: Math.atan2(-M[2], M[0]) };
     for (const [k, tags, M, own] of W.placed.filter(q => !loose(q[3])).sort((a, b) => a[3] < b[3] ? -1 : a[3] > b[3] ? 1 : 0)) for (const q of parts[k]) { const key = [tags, q.m, q.cast, Math.floor(M[9] / 40), Math.floor(M[11] / 40)].join('|'); let b = bins.get(key); if (!b) bins.set(key, b = { tags, m: q.m, cast: q.cast, nv: 0, ni: 0, list: [] }); b.nv += q.nv; b.ni += q.ni; b.list.push([q, M, own]); }
     for (const b of bins.values()) { const p = new Float32Array(b.nv * 3), nor = new Int8Array(b.nv * 4), uv = new Float32Array(b.nv * 2), tint = new Uint16Array(b.nv * 4), rm = new Uint8Array(b.nv * 4), ix = new Uint32Array(b.ni); let v = 0, e = 0; const mine = new Map();

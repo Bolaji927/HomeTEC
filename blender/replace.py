@@ -16,7 +16,6 @@ def replace(n, S):
     if k.startswith('task-'): f = S.node_mats(n['id'], 'weave'); return [('task', U, {'fab': {'bp': f[0]}} if f else {})]
     if k == 'fold-table': return [('fbase', U, {}), ('ftop', U @ T(0, 2.24), {}), ('fpanel', U @ T(0, 0, -.34), {})]
     if k == 'nest-chair': return [('nchair', U, {'net': {'bp': next(i for i, m in enumerate(S.B.mats) if m['tr'] and (m.get('rep') or [1])[0] == 11)}}), ('nseat', U @ T(0, 1.42, .20), {})]
-    if k == 'teacher': return [('teacher', U, {})]
     if k == 'meet': return [('meet', U, {})]
     if k.startswith('cafe-') and k != 'cafe-table': return [('cafe', U, {'fab': fab(CAFE[int(k[5:])], 1.)})]
     if k.startswith('guest-'): return [('guest', U, {'fab': fab(CLOTH[k[6:]])})]

@@ -14,8 +14,10 @@ run 4 'light on walls, floors and ceilings: lamps' "$B" -b work/hometec.blend -P
 run 4 'light: sky and sun' "$B" -b work/hometec.blend -P 4_light.py -- 1024 0 123
 run 4 'light with the tables or all furniture gone' "$B" -b work/hometec.blend -P 4_light.py -- 640 12 0123
 run 4 'light for everything that moves' "$PY" 4_volume.py 384 012
+# needs about 20 GB of memory: nothing else that is heavy at the same time
 run 5 'clean the light' "$PY" 5_finish_light.py 012
 run 6 'pack for the web' "$PY" 6_export.py
 if [ "$from" -le 7 ]; then echo '== evening skies and sharper scans for the pictures'; node polyhaven.mjs sky 4k qwantani_dusk_2_puresky qwantani_night_puresky qwantani_sunset_puresky kloofendal_48d_partly_cloudy_puresky; CACHE=$PWD/cache/hi node polyhaven.mjs tex 2k $(grep -oP "(?:scan|strips)\('\w+', '\K\w+" 2_textures.py | sort -u); mkdir -p work/hi; CACHE=$PWD/cache/hi WORK=$PWD/work/hi "$PY" 2_textures.py > /dev/null; fi
+# the people (src/data/people.bin) are made apart from this, with people.py, people_scene.py and people_pack.py; see people.py. Without their shapes in cache/people/look the pictures below come out with empty rooms
 run 7 'home screen pictures' "$B" -b work/hometec.blend -P home.py -- 2560 896 all
 cd .. && node build.mjs

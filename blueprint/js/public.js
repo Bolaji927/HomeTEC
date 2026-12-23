@@ -35,9 +35,7 @@ HT.models.push(C => {
 
   // ================================================== folding tables and nesting chairs ==================================================
   // simple stand-ins: Blender puts the detailed ones in their place (blender/folding.py). Ten columns of three, two chairs behind every table, everyone facing the 100 in. TV
-  { [28.5, 34, 39.5, 45, 50.5, 62, 67.5, 73, 78.5, 84].forEach((cx, i) => [-6, 0, 6].forEach((o, k) => C.foldTable(i * 3 + k, cx, 33 + o, HP)));
-    // someone to show the scale: a teacher beside the big TV
-    tagBegin('free', 'teacher'); piece('teacher', { name: 'Teacher', kind: 'person' }, () => stamp('teacher', 26.2, 0, 27.6, -HP - 0.35, A => { A.cy(0, 0, 0, 0.45, 4.9, M.navy, 16); A.cy(0, 4.95, 0, 0.3, 0.75, M.oak, 16); })); tagEnd(); }
+  { [28.5, 34, 39.5, 45, 50.5, 62, 67.5, 73, 78.5, 84].forEach((cx, i) => [-6, 0, 6].forEach((o, k) => C.foldTable(i * 3 + k, cx, 33 + o, HP))); }
 
   // ================================================== coffee bar on the storage wall ==================================================
   { const A = at(82.875, 0, 17, HP), L = 13;   // local x runs north from z = 17, local z comes out into the room

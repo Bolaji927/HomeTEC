@@ -12,17 +12,32 @@ SHOTS = dict(
     entry=((127.5, .6, 20.6), (110, 1.7, 11.6), 60, 'dusk', .5, .015, 14),
     doors=((52.6, 4.9, 41.7), (65.6, 4.4, 56.5), 54, 'dusk', .5, .012, 12),
     doors2=((60.2, 5.0, 45.6), (68.4, 4.1, 58), 74, 'dusk', .4, .01, 12),
+    lesson=((57.6, 5.4, 41.2), (78, 2.9, 30), 66, 'day', .35, .012, 13),
     tables=((95.5, 6.3, 40.3), (50, 2.6, 27), 66, 'dusk', .8, .02, 26),
     workshop=((80.6, 5.0, 37.5), (83.5, 3.8, 58), 62, 'dusk', .45, .02, 14),
     kitchen=((-15.2, 4.4, 11.6), (-6.4, 4.2, 20.5), 58, 'dusk', .5, .012, 14),
     lobby=((94, 5.2, 31), (110, 3.4, 8), 66, 'golden', .55, .02, 22),
     sunny=((156, 2.4, 4), (113, 3.4, 26), 58, 'day', -.1, 0, 40),
     rays=((90.5, 4.8, 25.4), (116, 4.5, 37), 64, 'day', .6, 0, 30, dict(sun=(100, 42, 21), haze=.0085, lamps=.4)),
-    director=((9.29, 5.0, 22.67), (3, 3.9, 20.0), 74, 'day', .3, .03, 5.5, dict(door=DIRECTOR)),
+    director=((9.29, 5.0, 22.67), (2.7, 3.75, 19.7), 62, 'day', .3, .02, 7, dict(door=DIRECTOR)),
     cubicles=((11.95, 5.3, 45.2), (11.95, 4.0, 60), 74, 'day', .3, .01, 12),
     electrical=((34, 5.2, 63.4), (48, 3.9, 50), 66, 'day', .3, .012, 13),
     operations=((16.4, 5.2, 24.4), (21.4, 3.8, 16.5), 70, 'day', .3, .01, 7),
     inside=((98.8, 5.2, 46.4), (110, 4.2, 62), 72, 'day', .3, .01, 13))
+# who is in the pictures: (who, pose, where): the middle of a chair to sit in, or x, z and which way to face in degrees (0 = north, 90 = west, 180 = south)
+CLASS = [('rosa', 'sit', (63.75, 28.08)), ('ethan', 'sit_table', (63.75, 34.08)), ('mei', 'sit_table', (63.75, 37.92)), ('marcus', 'sit', (69.25, 25.92)), ('priya', 'sit_table', (69.25, 31.92)), ('walter', 'sit', (69.25, 37.92)), ('maya', 'sit_point', (69.25, 40.08)), ('omar', 'sit_table', (74.75, 28.08)),
+    ('linda', 'sit', (74.75, 34.08)), ('diego', 'sit_table', (74.75, 40.08)), ('denise', 'sit', (80.25, 31.92)), ('kenji', 'sit_table', (80.25, 37.92)), ('sarah', 'sit', (85.75, 34.08)), ('teacher2', 'stand_point', (59.2, 31.5, -100))]
+TALK = [('teacher4', 'stand', (108.5, 33.6, -150)), ('grace', 'stand', (110, 36.3, 29)), ('vikram', 'stand', (107.6, 36.9, -15))]; LOUNGE = [('denise', 'stand', (101.5, 12.2, -20)), ('vikram', 'stand', (101.8, 9.8, -160))]
+CAST = dict(director=[('director', 'desk', (2.8, 18.275, 180))], lesson=CLASS, tables=CLASS, window=CLASS + TALK, alley=CLASS + TALK, street=[c for c in CLASS if c[0] != 'denise'] + LOUNGE, lounge=LOUNGE,
+    lobby=[('teacher3', 'stand', (101.5, 19, 145)), ('grace', 'stand', (99.2, 19.6, -75)), ('vikram', 'stand', (103.4, 21.4, 38))],
+    entry=[('teacher3', 'stand', (102.3, 10.6, -110))],
+    rays=[('teacher4', 'stand', (104.8, 30.1, 166)), ('ethan', 'stand', (103.6, 32.6, -30)), ('maya', 'stand', (104.2, 35.3, -7))],
+    electrical=[('teacher3', 'stand_point', (45.8, 53.4, -60)), ('diego', 'sit_table', (39.42, 50.88)), ('maya', 'sit', (41.58, 50.88)), ('kenji', 'sit_table', (43.38, 57.08)), ('sarah', 'sit', (37.62, 57.08))],
+    doors=[('teacher2', 'stand', (63.2, 54.6, 50)), ('rosa', 'stand', (60.6, 53, -121)), ('omar', 'stand', (65.5, 51.8, 141))],
+    workshop=[('teacher4', 'stand', (83.9, 50.6, 20)), ('marcus', 'stand', (86, 47.4, 150)), ('priya', 'stand', (82, 47, -160))],
+    inside=[('teacher1', 'stand_point', (105.5, 57.5, -40)), ('linda', 'stand', (108.9, 55, 127)), ('ethan', 'stand', (102.4, 57.3, -94)), ('mei', 'stand', (108.4, 53, 147))],
+    kitchen=[('grace', 'stand', (-8.6, 18.2, 100))])
+CAST['doors2'] = CAST['doors']
 SKY = dict(night=('qwantani_night_puresky', .25, 60), dusk=('qwantani_dusk_2_puresky', .32, 150), golden=('qwantani_sunset_puresky', 1, 0), day=('kloofendal_48d_partly_cloudy_puresky', 1, 0))
 names = list(SHOTS) if len(a) < 3 or a[2] == 'all' else a[2].split(',')
 sc = bpy.context.scene; gpu.on(sc, SPP, True); c = sc.cycles; c.max_bounces = 16; c.glossy_bounces = 8; c.transmission_bounces = 8; c.transparent_max_bounces = 32; c.sample_clamp_indirect = 20; c.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; c.denoising_prefilter = 'ACCURATE'; c.use_adaptive_sampling = SPP > 200; c.adaptive_threshold = .006
@@ -111,6 +126,15 @@ def swing(hx, hz, box, deg):
     def undo():
         for d, v in back: d.vertices.foreach_set('co', v); d.update()
     return undo
+try: import people_scene as folk; folk = folk if os.path.exists(folk.LOOK + '/director.npz') else None
+except ImportError: folk = None
+if not folk: print('no people in the pictures: run people.py first')
+def arrive(l):
+    r = []
+    for who, pose, w in l if folk else []:
+        if len(w) == 2: q = min((o for o in bpy.data.objects if o.name.startswith('nchair')), key=lambda o: math.hypot(o.matrix_world.translation.x - w[0], o.matrix_world.translation.y + w[1])); t, r_ = q.matrix_world.translation, q.matrix_world.to_euler().z; w = (t.x - .08 * math.sin(r_), -t.y - .08 * math.cos(r_), math.degrees(r_))
+        r.append(folk.person(who, pose, w[0], w[1], math.radians(w[2]))[0])
+    return r
 for n in names:
     p, t, fov, sky, ev, ap, fd = SHOTS[n][:7]; more = SHOTS[n][7] if len(SHOTS[n]) > 7 else {}; day = sky == 'day'; f, k, rot = SKY[sky]; env.image = bpy.data.images.load(f'{HERE}/cache/sky/{f}.hdr', check_existing=True); bg.inputs[1].default_value = k; mp.inputs['Rotation'].default_value[2] = math.radians(rot); sun.hide_render = sky != 'golden'; noon.hide_render = not day; air.hide_render = not more.get('haze'); dust.inputs['Density'].default_value = more.get('haze', 0)
     q = more.get('sun', (100, 74, 62)); noon.rotation_euler = Vector((q[0], -q[2], q[1])).to_track_quat('Z', 'Y').to_euler(); noon.data.color = (1, .9, .76)
@@ -121,8 +145,10 @@ for n in names:
     tn.inputs[7].default_value = dict(dusk=(.68, .84, 1.18, 1), night=(.42, .62, 1.3, 1)).get(sky, (1, 1, 1, 1))
     P, T = Vector((p[0], -p[2], p[1])), Vector((t[0], -t[2], t[1])); d = T - P; flat = Vector((d.x, d.y, 0)); cam.location = P; cam.rotation_euler = flat.to_track_quat('-Z', 'Y').to_euler(); cam.data.angle = math.radians(fov); cam.data.shift_y = d.z / flat.length / (2 * math.tan(math.radians(fov) / 2))   # level camera with a shifted lens: walls stay upright
     cam.data.dof.use_dof = ap > 0; cam.data.dof.focus_distance = fd; cam.data.dof.aperture_fstop = cam.data.lens / 1000 / max(ap * .3, 1e-4)
+    here = arrive(CAST.get(n, []))
     sc.render.filepath = f'{OUT}/{n}.exr'; bpy.ops.render.render(write_still=True); develop(f'{OUT}/{n}.exr', f'{OUT}/{n}.png', ev); print('picture', n, flush=True)
     if shut: shut()
+    for o in here: me = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(me)
     # the page carries them as AVIF
     import subprocess, shutil
     if OUT == WORK + '/home' and shutil.which('ffmpeg'): os.makedirs(HERE + '/../src/data/home', exist_ok=True); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'{OUT}/{n}.png', '-vf', 'scale=out_color_matrix=bt709:out_range=pc,format=yuv444p', '-color_range', 'pc', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'iec61966-2-1', '-c:v', 'libaom-av1', '-still-picture', '1', '-crf', '5', '-b:v', '0', '-cpu-used', '4', '-row-mt', '1', f'{HERE}/../src/data/home/{n}.avif'], check=True)

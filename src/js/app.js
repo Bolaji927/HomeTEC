@@ -175,7 +175,8 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   const tryToggleCenterDoor = () => useAt(0, 0);
 
   // crates: a click carries one, a drag slides it, R or the wheel turns it
-  props = HT.createProps({ THREE, stage, files, walls: P.walls, coll, CW, CH, CP, G, dyn, inLift, heightAt, canvas, player, wake: ms => wake(ms), toast: (m, ms) => flashToast(m, ms), shadows: updateShadows, pieces: C.pieces, units: C.units, unitParts: C.unitParts, liftOut: C.liftOut, vacate: rad.vacate, blocked,
+  const people = await HT.createPeople({ THREE, stage, wake: ms => wake(ms), shadows: updateShadows });
+  props = HT.createProps({ THREE, stage, people, files, walls: P.walls, coll, CW, CH, CP, G, dyn, inLift, heightAt, canvas, player, wake: ms => wake(ms), toast: (m, ms) => flashToast(m, ms), shadows: updateShadows, pieces: C.pieces, units: C.units, unitParts: C.unitParts, liftOut: C.liftOut, vacate: rad.vacate, blocked,
     doors: [...genDoors.map(d => { const h = [d.pivot.position.x, d.pivot.position.z], along = Math.abs(d.cz - h[1]) > Math.abs(d.cx - h[0]) ? 1 : 0; return { hinge: h, along, span: 2 * ([d.cx, d.cz][along] - h[along]), isExit: d.isExit && (h[0] < 1 || h[0] > 113 || h[1] > 65), head: Math.round(d.slab.geometry.parameters.height) }; }), ...restDoors.map(d => ({ hinge: [d.pivot.position.x, 9.125], along: 0, span: 3 * d.ux, head: 7 }))],
     goTo: (x, z, lx, lz) => { if (tour.on) endTour(); const f = findFree(x, z); player.x = f[0]; player.z = f[1]; player.vx = player.vz = 0; camY = heightAt(f[0], f[1]) + EYE; player.yaw = Math.atan2(f[0] - lx, f[1] - lz); player.pitch = -0.12; if (mode !== 'walk') toggleMode(); wake(); } });
   props.setFurniture(tagRects.map(t => t.r)); window.__props = props;
@@ -184,9 +185,10 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   const askAbout = (c, nx, ny) => { doorCue.hidden = true; return props.ask(c, (nx + 1) / 2 * innerWidth, (1 - ny) / 2 * innerHeight); };
   const useAt = (nx, ny) => { if (props.asked) return props.shut(); if (props.held) return props.drop(); const c = crateAt(nx, ny, props.adding); if (c && props.adding) return props.mark(c); if (c) { if (!props.isChosen(c)) props.clear(); props.grabs(c) ? props.lift(c) : askAbout(c, nx, ny); return true; } return toggleDoorEntry(findDoorHit(nx, ny, 8.5)); };
 
-  // folds or opens the table in hand, in question or in front of the centre dot; a chair flips its seat
+  // X: folds or opens the table in hand, in question or in front of the centre dot; people change their pose, an empty chair gets someone to sit in it
   const pointer = { x: 0, y: 0 }; addEventListener('mousemove', e => { pointer.x = (e.clientX / innerWidth) * 2 - 1; pointer.y = -(e.clientY / innerHeight) * 2 + 1; });
   const foldAt = pad => { if (props.held || props.sliding) return props.fold(props.held || props.sliding.c); if (props.asked) return props.fold(props.asked); if (props.chosen) return props.forAll('fold'); const free = pad || document.pointerLockElement === canvas || document.body.classList.contains('touch-ui'), c = crateAt(free ? 0 : pointer.x, free ? 0 : pointer.y); return !!c && props.fold(c); };
+  const overFloor = () => { const d = camera.getWorldDirection(new THREE.Vector3()), t = d.y < -0.02 ? Math.min(-fly.y / d.y, 400) : 30; return [fly.x + d.x * t, fly.z + d.z * t]; };   // the spot on the floor in the middle of the view
   const undoLast = () => { props.shut(); const c = props.undo(); flashToast(c ? `${c.p.name} put back` : 'Nothing to undo', 1800); };
 
   const tools = HT.createBar({ canvas, wake: ms => wake(ms) });   // the toolbar
@@ -194,7 +196,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   // Ctrl and a drag: a box on the screen, and everything in it is chosen
   let band = null; const bandEl = document.createElement('div'); bandEl.id = 'band'; bandEl.hidden = true; document.body.append(bandEl);
   const bandTo = (x, y) => { if (!band.big && Math.hypot(x - band.x, y - band.y) < 7) return; band.big = true; bandEl.hidden = false; Object.assign(bandEl.style, { left: Math.min(x, band.x) + 'px', top: Math.min(y, band.y) + 'px', width: Math.abs(x - band.x) + 'px', height: Math.abs(y - band.y) + 'px' }); };
-  const bandEnd = (x, y) => { const b = band; band = null; bandEl.hidden = true; if (!b) return; const u = v => (v / innerWidth) * 2 - 1, w = v => 1 - (v / innerHeight) * 2; if (b.big) { const n = props.markBox(u(Math.min(x, b.x)), w(Math.max(y, b.y)), u(Math.max(x, b.x)), w(Math.min(y, b.y)), mode === 'walk'); if (!n && !props.chosen) flashToast('No tables or chairs in that box', 1800); } else props.mark(crateAt(b.lock ? 0 : u(x), b.lock ? 0 : w(y), true)); };
+  const bandEnd = (x, y) => { const b = band; band = null; bandEl.hidden = true; if (!b) return; const u = v => (v / innerWidth) * 2 - 1, w = v => 1 - (v / innerHeight) * 2; if (b.big) { const n = props.markBox(u(Math.min(x, b.x)), w(Math.max(y, b.y)), u(Math.max(x, b.x)), w(Math.min(y, b.y)), mode === 'walk'); if (!n && !props.chosen) flashToast('Nothing to select in that box', 1800); } else props.mark(crateAt(b.lock ? 0 : u(x), b.lock ? 0 : w(y), true)); };
   const joy = { id: null, dx: 0, dy: 0 }, lookT = { id: null, x: 0, y: 0, sx: 0, sy: 0, t0: 0 };
   let touchRun = false;
   const mJoy = $('#mJoy'), mKnob = $('#mKnob'), mDoorBtn = $('#mDoor'), mRunBtn = $('#mRun'), mLevelBtn = $('#mLevel'), mMapBtn = $('#mMapTgl'), doorCue = $('#doorCue'), crossEl = $('#cross');
@@ -232,6 +234,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     if ((e.code === 'KeyX' || e.code === 'KeyF') && !e.repeat && !tour.on) foldAt();
     if (e.code === 'KeyH' && !e.repeat && !tour.on) props.asked ? props.answer('hide') : props.held ? props.held.p.furn && props.hide(props.held) : props.forAll('hide');
     if (e.code === 'KeyZ' && !e.repeat && !tour.on) undoLast();
+    if (e.code === 'KeyN' && props.asked) props.answer('next');
     if (e.code === 'KeyB' && !e.repeat) tools.hide(!tools.tucked);
     if (e.code === 'KeyC' && !e.repeat && !tour.on && !e.ctrlKey) props.asked ? props.answer('move') : !props.held && props.forAll('move');
     if (e.code === 'Escape') props.shut() || props.clear();
@@ -490,8 +493,9 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     if (edge(8)) { toggleMode(); out.active = true; }
     if (edge(3)) { out.active = true; if (props.asked) props.answer('hide'); else if (props.chosen && !props.held && !tour.on) props.forAll(mode === 'walk' ? 'move' : 'turn'); else if (!tour.on && !(props.held && !props.held.p.furn)) undoLast(); }   // the last piece of furniture hidden or moved
     if (edge(5)) { props.asked ? props.answer('more') : nextTime(); out.active = true; }
+    if (edge(4) && props.asked) { props.answer('next'); out.active = true; }   // L1: someone else in the same place
     if (edge(11)) { flipLamps(); out.active = true; }
-    if (edge(2) && !tour.on && (foldAt(true) || props.held)) out.active = true;   // X folds and unfolds tables
+    if (edge(2) && !tour.on && (foldAt(true) || props.held)) out.active = true;   // X folds tables, seats people and changes their pose
     else if (edge(0) || edge(2) || edge(17)) {
       out.active = true;
       if (tour.on) tourNext();
@@ -640,7 +644,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   { const st = { free: false, tables: false, chairs: false, teacher: false }, tagged = [];   // true = taken away
     scene.traverse(o => { if (o.userData.tags && o.isMesh) tagged.push(o); });
     root.children.forEach(o => { if (o.userData.tags && !o.isMesh) tagged.push(o); });
-    const off = tags => tags.includes('teacher') ? st.teacher : tags.some(t => st[t]);   // the teacher can stand in an empty room too
+    const off = tags => tags.includes('teacher') ? st.teacher : tags.some(t => st[t]);   // people can stand in an empty room too
     const apply = () => {
       tagged.forEach(o => { o.visible = !off(o.userData.tags); });
       const left = tagRects.filter(t => !off(t.tags)); coll2.fill(0); left.forEach(t => markInto(coll2, ...t.r)); props.setFurniture(left.map(t => t.r)); props.setOff(off); props.check();
@@ -650,11 +654,17 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     };
     const flip = k => on => { if (st.free && k !== 'teacher') { st.free = false; st.tables = st.chairs = true; } st[k] = !on; apply(); };
     const F = tools.menu('mnuFurniture', 'Furniture');
-    F.head('Show'); const bT = F.flip('tglTables', 'Folding tables', true, flip('tables')), bC = F.flip('tglChairs', 'Chairs', true, flip('chairs')), bP = F.flip('tglTeacher', 'Teacher', true, flip('teacher')), bF = F.flip('tglFree', 'Empty rooms', false, on => { st.free = on; if (!on) st.tables = st.chairs = false; apply(); }); bF.title = 'Takes away everything that is not fastened to a wall';
+    F.head('Show'); const bT = F.flip('tglTables', 'Folding tables', true, flip('tables')), bC = F.flip('tglChairs', 'Chairs', true, flip('chairs')), bF = F.flip('tglFree', 'Empty rooms', false, on => { st.free = on; if (!on) st.tables = st.chairs = false; apply(); }); bF.title = 'Takes away everything that is not fastened to a wall';
     F.head('Move'); const bS = F.flip('tglSnap', 'Snapping', props.snap, on => { props.snap = on; bS.set(on); flashToast(on ? 'Tables link up and chairs nest when they are close' : 'Snapping is off', 2400); }); bS.title = 'Tables link edge to edge, folded tables and chairs nest';
     F.act('actFold', 'Fold all tables', () => { const n = props.foldAll(1); flashToast(n ? `${n} tables folded` : 'Every table is folded already', 2200); }); F.act('actOpen', 'Open all tables', () => { const n = props.foldAll(0); if (n) flashToast(`${n} tables opened`, 2200); });
     F.act('actUndo', 'Undo the last change', undoLast, 'Z').dataset.stay = 1; F.act('actHome', 'Put everything back', () => { props.restore(); flashToast('Every piece is back in its place', 2200); });
     F.note('Click a table or a chair to move, fold or hide it. Hold Ctrl and click, or drag a box, to select several and move them together.', 'mouse-only');
+    // the people: a portrait for each, pressed while they are here
+    const M = tools.menu('mnuPeople', 'People', { cls: 'bp-people', fill: () => faces() }), everyone = () => { if (st.teacher) { st.teacher = false; apply(); } }, bP = M.flip('tglTeacher', 'Show people', true, flip('teacher'));
+    M.head('Click someone to bring them here'); const grid = document.createElement('div'); grid.className = 'pe-grid'; grid.innerHTML = props.folk.map(c => `<button type="button" data-id="${c.who.id}"><img alt="" src="${people.face(c.who.id)}" width="56" height="56"><span>${c.who.name.replace('Program Director', 'Director')}</span></button>`).join(''); M.panel.append(grid);
+    const faces = () => grid.querySelectorAll('button').forEach((b, i) => { const on = props.folk[i].on; b.setAttribute('aria-pressed', on); b.title = `${props.folk[i].who.name}: ${on ? 'here, click to send away' : 'click to bring here'}`; }); grid.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; everyone(); props.bring(b.dataset.id); faces(); if (e.detail) b.blur(); });
+    M.act('actClass', 'Seat a class in this room', () => { const r = mode === 'walk' ? roomAt(player.x, player.z) : fly.y < 13 ? roomAt(fly.x, fly.z) : roomAt(...overFloor()); if (!r) return flashToast('Go into a room with chairs first', 2400); everyone(); props.seatClass((x, z) => roomAt(x, z) === r); }); M.act('actAway', 'Everyone leaves', () => { flashToast(props.leaveAll() ? 'Everyone left' : 'Nobody is here', 1800); });
+    M.note('Click a chair to seat someone in it. <b>X</b> changes the pose of the person in front of you.', 'mouse-only'); M.note('Tap a chair to seat someone in it. Tap a person to move them or change their pose.', 'touch-only');
     { const m = tools.menu('tglProps', 'Props', { btn: props.btn, panel: props.panel }); void m; props.done = () => tools.shut(); }
     const toggles = { get: k => st[k], set: (k, v) => { st[k] = v; }, apply }, L = tools.menu('mnuLayouts', 'Layouts', { cls: 'bp-layouts', fill: () => lay.draw() }); L.done = () => tools.shut();
     const lay = HT.createLayouts({ props, rooms: P.rooms, roomAt, title, toast: flashToast, menu: L, toggles, here: () => mode === 'walk' ? roomAt(player.x, player.z) : fly.y < 13 ? roomAt(fly.x, fly.z) : null }); window.__lay = lay;
@@ -662,7 +672,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     { const N = { day: 'Day', golden: 'Golden hour', night: 'Night' }, K = Object.keys(N), G = tools.menu('mnuLight', 'Light', { cls: 'bp-light' }); G.head('Time of day'); const time = k => { relight({ time: k }); pT.set(k); }, pT = G.pick(Object.entries(N), 'day', time); pT.id = 'tglTime';
       const lamps = on => { relight({ lamps: on }); bL.set(on); }, bL = G.flip('tglLamps', 'Lights', true, lamps, 'L'); G.note('T changes the time of day.', 'mouse-only');
       nextTime = () => { const k = K[(K.indexOf(rad.time) + 1) % 3]; time(k); flashToast(N[k], 1600); }; flipLamps = () => { lamps(!rad.lamps); flashToast(rad.lamps ? 'Lights on' : 'Lights off', 1600); }; window.__light = { time, lamps, rad, relight }; }
-    ['mnuRooms', 'mnuFurniture', 'tglProps', 'mnuLayouts', 'mnuLight', 'mnuView'].forEach(id => tools.bar.insertBefore($('#' + id), tools.bar.querySelector('.bar-gap')));   // in the order people need them
+    ['mnuRooms', 'mnuFurniture', 'mnuPeople', 'tglProps', 'mnuLayouts', 'mnuLight', 'mnuView'].forEach(id => tools.bar.insertBefore($('#' + id), tools.bar.querySelector('.bar-gap')));   // in the order people need them
   }
 
   // ---------- guided tour: zero-backtrack clockwise walkthrough with smooth easing and auto-opening doors ----------
@@ -965,7 +975,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
         crossEl.classList.toggle('door-near', !!hit || !!crate);
         mDoorBtn.classList.toggle('ready', !!hit || !!crate || !!props.held); { const t = props.held ? 'Put down' : crate ? props.adding ? 'Select' : (props.grabs(crate) ? 'Carry' : 'Options') : 'Door'; if (mDoorBtn.textContent !== t) mDoorBtn.textContent = t; }
         if (document.pointerLockElement === canvas) {
-          doorCue.textContent = crate ? ctrl || props.adding ? `${crate.p.name}: ${document.body.classList.contains('pad') ? 'A' : 'click'} to ${props.isChosen(crate) ? 'take it out' : 'select it'}` : props.isChosen(crate) ? 'Click to carry all of them' : crate.kind === 'table' ? `${crate.p.name}: ${document.body.classList.contains('pad') ? 'A' : 'click'} for options, X to ${crate.f ? 'unfold' : 'fold'}` : `${crate.p.name}: ${document.body.classList.contains('pad') ? 'A' : 'click'} to ${props.grabs(crate) ? 'carry' : 'move or hide'}` : hit ? (hit.d.open ? 'Click or press E to close' : 'Click or press E to open') : '';
+          doorCue.textContent = crate ? ctrl || props.adding ? `${crate.p.name}: ${document.body.classList.contains('pad') ? 'A' : 'click'} to ${props.isChosen(crate) ? 'take it out' : 'select it'}` : props.isChosen(crate) ? 'Click to carry all of them' : crate === props.desk ? `${crate.p.name}: ${document.body.classList.contains('pad') ? 'A' : 'click'} to seat her` : crate.kind === 'table' || crate.who || (crate.kind === 'chair' && !crate.nest) ? `${crate.p.name}: ${document.body.classList.contains('pad') ? 'A' : 'click'} for options, X to ${crate.who || crate.sitter ? 'change the pose' : crate.kind === 'chair' ? 'seat someone' : crate.f ? 'unfold' : 'fold'}` : `${crate.p.name}: ${document.body.classList.contains('pad') ? 'A' : 'click'} to ${props.grabs(crate) ? 'carry' : 'move or hide'}` : hit ? (hit.d.open ? 'Click or press E to close' : 'Click or press E to open') : '';
           doorCue.hidden = !hit && !crate;
         }
       }

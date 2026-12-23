@@ -28,7 +28,7 @@ APP = json.load(open(WORK + '/blueprint.json'))['app']; ajar = lambda g: bool(g)
 for P in S['parts']:
     if P['vis'] and not ajar(P['grp']) and P['ro'] == 0 and P['sp'] != 'slab' and P['grp'] != 'gate': add(P['p'], P['t'], P['mat'], P['tint'], P['me'], tag(P['tags']))
 for q in S['placed']:
-    if {'chairs', 'teacher'} & set(q['tags'] or []): continue   # see 4_light.py
+    if 'chairs' in (q['tags'] or []): continue   # see 4_light.py
     for mi, tint, me, part in S['resolved'][q['key']]: p = part['p'] @ q['m'][:3, :3].T + q['m'][:3, 3]; t = part.get('lo', part['t']); add(p, t[:, ::-1] if np.linalg.det(q['m'][:3, :3]) < 0 else t, mi, tint, me, tag(q['tags']))
 por = []
 for a, b, c, d in ((25.08, 11.97, 28.69, 19.63), (57.15, 11.98, 60.81, 19.67), (89.09, 12.11, 92.71, 19.76)): por += [a, 12.7, b, 0, 0, d - b, c - a, 0, 0]

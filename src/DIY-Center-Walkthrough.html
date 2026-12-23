@@ -60,6 +60,10 @@ html,body{height:100%;margin:0;overflow:hidden;background:#bcd6e8;color:var(--in
 .ly-form{display:flex;gap:6px;padding:4px 8px 6px}.ly-form input{flex:1;height:36px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.32);background:rgba(255,255,255,.1);color:#fff;font:500 14px Archivo,system-ui,sans-serif;-webkit-user-select:text;user-select:text}.ly-form input::placeholder{color:rgba(229,235,242,.62)}
 .ly-form button,.ly-row>button:not(.bp-item){flex:none;height:36px;padding:0 13px;border-radius:8px;border:1px solid rgba(255,255,255,.32);background:rgba(255,255,255,.08);color:#fff;font:650 13px Archivo,system-ui,sans-serif;cursor:pointer}.ly-form button:hover,.ly-row>button:not(.bp-item):hover{background:rgba(255,255,255,.2)}
 #lySave{background:var(--accent);border-color:var(--accent)}
+.bp-people{width:min(392px,calc(100vw - 16px))}.pe-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:2px 6px 8px}
+.pe-grid button{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:5px 2px 6px;border:1.5px solid transparent;border-radius:9px;background:none;color:#fff;font:600 12px/1.2 Archivo,system-ui,sans-serif;cursor:pointer}
+.pe-grid img{width:56px;height:56px;border-radius:50%;background:#aeb9c4;object-fit:cover}.pe-grid button:hover{background:rgba(255,255,255,.1)}
+.pe-grid button[aria-pressed=true]{border-color:#ffb07c;background:rgba(255,130,50,.16)}.pe-grid button[aria-pressed=true] img{background:#f4f1ea}.pe-grid button:focus-visible,.pad .pe-grid button:focus{outline:2px solid #ffb07c;outline-offset:1px}
 .ly-list{max-height:264px;overflow:auto}.ly-ready{max-height:none}.ly-row{display:flex;align-items:center;gap:5px;padding-right:6px}.ly-row>button:not(.bp-item){height:30px;padding:0 9px;font-size:12px}
 #tag{left:max(16px,env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:10px 14px 10px 12px;display:flex;align-items:center;gap:10px}
 #tag i{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px rgba(232,93,4,.25);flex:none}
@@ -255,6 +259,7 @@ body.menu-open #barShow,body.menu-open #acts,body.menu-open #tag,body.menu-open 
 #selBar button:hover{background:rgba(255,255,255,.16)}#selBar button:focus-visible{outline:2px solid #ffb07c;outline-offset:2px}body.touch-ui #selBar{bottom:auto;padding:6px 6px 6px 12px}body.touch-ui #selBar b{white-space:nowrap}
 #furnAsk,#furnChip{position:fixed;z-index:5;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 14px;border-radius:12px;background:rgba(29,33,37,.95);color:#fff;font:600 14px Archivo,system-ui,sans-serif;box-shadow:0 8px 26px rgba(0,0,0,.32);white-space:nowrap}
 #furnAsk[hidden],#furnChip[hidden]{display:none}
+#furnAsk{max-width:calc(100vw - 16px);box-sizing:border-box;flex-wrap:wrap}
 #furnAsk b{font-weight:650;margin-right:6px}#furnChip span{margin-right:6px;font-variant-numeric:tabular-nums}
 #furnAsk button,#furnChip button{font:650 14px Archivo,system-ui,sans-serif;height:40px;padding:0 14px;border-radius:9px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;cursor:pointer}
 #furnAsk button[data-do="move"]{background:var(--accent);border-color:var(--accent)}
@@ -273,6 +278,7 @@ body.touch-ui #crateBar b{white-space:nowrap}
 <div id="show">
  <img src="data/home/street.avif" alt="Front entrance on Columbia Street" decoding="async" class="on">
  <img src="data/home/sunny.avif" alt="A sunny morning at the front door" decoding="async">
+ <img src="data/home/lesson.avif" alt="A class in the Collaborative Room" decoding="async">
  <img src="data/home/rays.avif" alt="Morning sun in the Collaborative Room" decoding="async">
  <img src="data/home/window.avif" alt="Looking in at the Collaborative Room" decoding="async">
  <img src="data/home/entry.avif" alt="Up the steps to the lobby" decoding="async">
@@ -329,8 +335,8 @@ body.touch-ui #crateBar b{white-space:nowrap}
 <div id="tag" class="hud"><i></i><div><div id="room">Lobby 100</div><div id="roomsf">194 sq ft</div></div></div>
 <div id="mapbox" class="hud"><canvas id="map"></canvas><small>Tap the plan to jump there</small></div>
 <div id="hint"><b>Walk the first floor</b>
- <span class="mouse-only">Click and drag (or click to lock the mouse) to look. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, <kbd>Shift</kbd> to run, <kbd>M</kbd> to fly over the building, <kbd>T</kbd> to change the time of day, <kbd>L</kbd> for the lights. Click a door to open it, or a table or chair to move it. Hold <kbd>Ctrl</kbd> and click to select several. <kbd>X</kbd> folds the table in front of you. Everything else is in the toolbar.</span>
- <span class="touch-only">Use the left thumbstick to walk, drag the right side to look, and tap Door to open doors or to move a table or a chair. Everything else is in the toolbar.</span></div>
+ <span class="mouse-only">Click and drag (or click to lock the mouse) to look. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, <kbd>Shift</kbd> to run, <kbd>M</kbd> to fly over the building, <kbd>T</kbd> to change the time of day, <kbd>L</kbd> for the lights. Click a door to open it, or a table, a chair or a person to move it. Hold <kbd>Ctrl</kbd> and click to select several. <kbd>X</kbd> folds the table in front of you, seats someone in a chair or changes a person's pose. Everything else is in the toolbar.</span>
+ <span class="touch-only">Use the left thumbstick to walk, drag the right side to look, and tap Door to open doors or to move a table, a chair or a person. Everything else is in the toolbar.</span></div>
 <div id="toast" class="hud" hidden></div>
 <div id="mCtrl" aria-label="Touch movement controls">
  <div id="mJoy" aria-label="Move thumbstick"><span class="lr l">◀</span><span class="lr r">▶</span><div id="mKnob"></div></div>
@@ -359,7 +365,9 @@ body.touch-ui #crateBar b{white-space:nowrap}
 <script src="js/radiance.js"></script>
 <script src="js/render.js"></script>
 <script src="js/world.js"></script>
+<script src="js/people.js"></script>
 <script type="text/plain" id="hometec">DATA</script>
+<script type="text/plain" id="people">DATA</script>
 <script src="js/steam.js"></script>
 <script src="js/bar.js"></script>
 <script src="js/units.js"></script>

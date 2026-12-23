@@ -1,4 +1,4 @@
-"""The folding table, the nesting chair and the teacher: the pieces that visitors move about, each split into the parts that move on their own.
+"""The folding table and the nesting chair: the pieces that visitors move about, each split into the parts that move on their own.
    Feet, y up, origin on the floor; +z is where people sit. The page turns the parts (src/js/units.js), so every hinge below has to match the numbers there."""
 import math, numpy as np
 from shapes import *
@@ -74,13 +74,6 @@ def chair(finish):
     for z in (-.72, -.46): k.box(-.5, -.062, z - .008, .5, .0, z + .008, BLK, .002, 1)
     for s in (-1, 1): k.at(s * .55, 0, 0, rz=PI / 2).lathe([(0, -.07), (.075, -.07), (.075, .07), (0, .07)], BLK, 16); k.box(s * .55 - .06, -.04, -.18, s * .55 + .06, .03, .02, BLK, .015, 1)
     k.box(-.12, -.076, -.66, .12, -.071, -.54, dict(c=0xe9e9e4, r=.7), .0, 1); done('nseat', k, floor=False)
-
-# ---------- the teacher, 5 ft 8 in., facing -z: made by teacher.py, only packed here ----------
-import os; WHO = os.path.dirname(os.path.abspath(__file__)) + '/teacher/'; LOOK = dict(skin=(1024, 1), suit=(1024, 1), shoes=(256, 1), hair=(512, .13), brows=(256, .35), eyes=(256, 1))
-def ask(sheet):
-    for k, (px, _) in LOOK.items(): sheet.ask('teacher ' + k, {n: f'{WHO}{k}_{n}.png' for n in ('diff', 'alpha', 'nor') if os.path.exists(f'{WHO}{k}_{n}.png')}, px)
-def teacher(done, sheet):
-    z = np.load(WHO + 'teacher.npz'); k = Kit(); k.put([dict(p=z[n + '_p'], n=z[n + '_n'], u=sheet.uv('teacher ' + n, z[n + '_u']), t=z[n + '_t'], mat=dict(atlas=True, c=[c] * 3, cut=n in ('hair', 'brows'), two=n in ('hair', 'brows'))) for n, (_, c) in LOOK.items()], 1); done('teacher', k, rays=20)
 
 def far(parts, keep):
     """a lighter copy of each part for when the piece is far away: there can be a hundred of them in one view"""

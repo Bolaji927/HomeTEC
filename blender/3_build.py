@@ -35,7 +35,7 @@ APP = S.B.j['app']; ajar = lambda g: bool(g) and g.split(':')[0] in ('gen', 'res
 def coll(n, up=None):
     if n not in cols: cols[n] = bpy.data.collections.new(n); (up or sc.collection).children.link(cols[n])
     return cols[n]
-tagname = lambda t: 'Fixed' if not t else 'Loose' if 'chairs' in t or 'teacher' in t else 'Tables' if 'tables' in t else 'Movable'
+tagname = lambda t: 'Fixed' if not t else 'Loose' if 'chairs' in t else 'Tables' if 'tables' in t else 'Movable'
 # solid parts, joined by material inside each group
 def zone(P):
     x, y, z = P['p'].mean(0)
