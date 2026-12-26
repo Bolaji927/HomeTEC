@@ -1,0 +1,14 @@
+{
+	admin off
+	auto_https off
+}
+:{$PORT:8080} {
+	root * /srv
+	header X-Content-Type-Options nosniff
+	header X-Robots-Tag "noindex, nofollow"
+	header /film/* Cache-Control "public, max-age=604800"
+	header / Cache-Control "no-cache"
+	file_server {
+		precompressed br gzip
+	}
+}

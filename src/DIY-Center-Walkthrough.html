@@ -133,6 +133,30 @@ body:not(.menu-open) #showBar{opacity:0;visibility:hidden;pointer-events:none}
 body.opening #startMenu .sm-btn{opacity:.55;cursor:default}
 @media (max-width:760px),(max-height:430px){#showBar{display:none}}
 @media (prefers-reduced-motion:reduce){#show img,#show img.go{animation:none;transition:none}}
+/* the film: a small picture in the corner of the home screen that grows when it is clicked */
+#film{position:fixed;z-index:7;right:max(clamp(20px,4.2vw,56px),env(safe-area-inset-right,0px));bottom:calc(max(clamp(20px,4.5vh,48px),env(safe-area-inset-bottom,0px)) + 84px);width:clamp(210px,23vw,360px);transition:opacity .35s ease}
+body:not(.menu-open) #film,body.film-open #film{opacity:0;visibility:hidden;pointer-events:none}
+body:not(.menu-open) #film{transition:opacity .35s ease,visibility .35s ease}
+body.film-open #film{transition:none}
+#filmBtn{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;border:1.5px solid rgba(255,255,255,.5);border-radius:12px;overflow:hidden;background:#0e141c;color:#fff;font:inherit;text-align:left;cursor:pointer;box-shadow:0 14px 38px rgba(0,0,0,.42);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+#filmBtn > *{pointer-events:none}
+#filmBtn img,#filmBtn video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#filmBtn video{opacity:0;transition:opacity .5s ease}#filmBtn video.ready{opacity:1}
+#filmBtn span{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:9px;padding:26px 12px 10px;background:linear-gradient(to top,rgba(14,20,28,.82),rgba(14,20,28,0));font-size:14.5px;font-weight:700}
+#filmBtn span svg{flex:none;width:13px;height:14px;fill:currentColor}#filmBtn span small{margin-left:auto;font-size:13px;font-weight:600;color:rgba(255,255,255,.86);font-variant-numeric:tabular-nums}
+#filmBtn:hover,#filmBtn.selected,#filmBtn:focus-visible{outline:none;border-color:#fff;transform:scale(1.03);box-shadow:0 18px 46px rgba(0,0,0,.5),0 0 0 2px var(--accent)}
+#filmBig{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(8,12,17,0);transition:background .34s ease}
+#filmBig.in{background:rgba(8,12,17,.88)}
+#filmBox{position:relative;width:min(94vw,calc((100vh - 112px)*16/9));width:min(94vw,calc((100dvh - 112px)*16/9));aspect-ratio:16/9;border-radius:12px;background:#0e141c;box-shadow:0 30px 90px rgba(0,0,0,.6);transform-origin:0 0;transition:transform .34s cubic-bezier(.2,.75,.25,1)}
+#filmBox canvas,#filmBox video{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit}
+#filmBox video{opacity:0;outline:none}#filmBox video.ready{opacity:1}
+#filmClose{position:absolute;right:0;top:-48px;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border:1px solid rgba(255,255,255,.35);border-radius:9px;background:rgba(16,23,32,.8);color:#fff;font:650 14px Archivo,system-ui,sans-serif;cursor:pointer;opacity:0;transition:opacity .2s ease}
+#filmBig.in #filmClose{opacity:1}#filmClose svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2}
+#filmClose:hover,#filmClose:focus-visible{outline:none;border-color:#fff;background:#1b2734}
+#filmNote{position:absolute;inset:auto 0 0;margin:0;padding:14px;text-align:center;color:#fff;font-size:14px;text-shadow:0 1px 6px #000}
+@media (max-width:760px),(max-height:430px){body.opening #film{opacity:0;pointer-events:none}#film{bottom:auto;top:max(16px,env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));width:clamp(150px,30vw,240px)}#filmBtn span{padding:20px 9px 7px;font-size:12.5px}#filmBtn span small{font-size:12px}}
+@media (max-height:430px){#filmBox{width:min(94vw,calc((100vh - 72px)*16/9));width:min(94vw,calc((100dvh - 72px)*16/9));margin-top:44px}#filmClose{top:-44px;height:36px}}
+@media (prefers-reduced-motion:reduce){#filmBox,#filmBig,#filmBtn{transition:none}}
 /* On-screen mobile maneuver controls (shown on touch devices) */
 #mCtrl{position:fixed;inset:0;z-index:3;pointer-events:none;display:none}
 body.touch-ui:not(.touring) #mCtrl{display:block}
@@ -297,6 +321,10 @@ body.touch-ui #crateBar b{white-space:nowrap}
  <img src="data/home/lobby.avif" alt="Lobby 100 in the evening sun" decoding="async">
 </div>
 <div id="showBar"><p id="showName">Front entrance on Columbia Street</p><div id="showDots"></div></div>
+<div id="film"><button id="filmBtn" type="button" aria-label="Watch the film of the building, 1 minute 16 seconds" aria-haspopup="dialog" data-from="../film/">
+ <img src="data/home/film.avif" alt="" decoding="async"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>
+ <span><svg viewBox="0 0 13 14" aria-hidden="true"><path d="M1 1l11 6-11 6z"/></svg>Watch the film<small>1:16</small></span></button></div>
+<div id="filmBig" role="dialog" aria-modal="true" aria-label="Film of the building" hidden><div id="filmBox"><canvas width="960" height="540" aria-hidden="true"></canvas><video muted loop playsinline controls controlslist="nodownload noremoteplayback" disablepictureinpicture preload="auto"></video><p id="filmNote" role="status" hidden></p><button id="filmClose" type="button"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11"/></svg>Close</button></div></div>
 <canvas id="scene"></canvas>
 <div id="loading" role="status">Opening the building…</div>
 <div id="startMenu" role="dialog" aria-modal="true" aria-labelledby="smTitle">
@@ -360,6 +388,7 @@ body.touch-ui #crateBar b{white-space:nowrap}
 
 <noscript><div style="position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#12365f;color:#fff;padding:24px;text-align:center;font:600 16px/1.5 system-ui,sans-serif">Please enable JavaScript and open this file in Chrome, Edge, Safari, or Firefox to view the 3D walkthrough.</div></noscript>
 <script src="js/show.js"></script>
+<script src="js/film.js"></script>
 <script src="vendor/three.min.js"></script>
 <script src="js/plan.js"></script>
 <script src="js/radiance.js"></script>

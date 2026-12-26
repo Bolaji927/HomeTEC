@@ -139,9 +139,9 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   let camY = -3 + EYE;
   let mode = 'walk';
   let menuOpen = true, menuIdx = 0, menuTiltX = 0, menuTiltY = 0, roamGlide = null, hintTimer = null;
-  const startMenuEl = $('#startMenu'), menuBtns = [$('#startTourBtn'), $('#startRoamBtn')];
+  const startMenuEl = $('#startMenu'), menuBtns = [$('#startTourBtn'), $('#startRoamBtn'), $('#filmBtn')], pickMenu = i => { if (i === 2) HT.film.open(); else closeStartMenu(i === 0 ? 'tour' : 'roam'); };
   const setMenuIdx = (idx, focusBtn = false) => {
-    menuIdx = (idx + menuBtns.length) % menuBtns.length;
+    const n = HT.film.gone ? 2 : 3; menuIdx = (idx + n) % n;
     menuBtns.forEach((b, i) => { b.classList.toggle('selected', i === menuIdx); b.setAttribute('aria-selected', i === menuIdx ? 'true' : 'false'); });
     if (focusBtn) menuBtns[menuIdx].focus({ preventScroll: true });
   };
@@ -210,9 +210,10 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
       const c = e.code || '', k = e.key || '';
       if (c === 'ArrowUp' || k === 'ArrowUp' || c === 'KeyW' || k === 'w' || k === 'W') { e.preventDefault(); setMenuIdx(menuIdx - 1, true); }
       else if (c === 'ArrowDown' || k === 'ArrowDown' || c === 'KeyS' || k === 's' || k === 'S' || c === 'Tab' || k === 'Tab') { e.preventDefault(); setMenuIdx(menuIdx + 1, true); }
-      else if (c === 'Enter' || k === 'Enter' || c === 'Space' || k === ' ') { e.preventDefault(); closeStartMenu(menuIdx === 0 ? 'tour' : 'roam'); }
+      else if (c === 'Enter' || k === 'Enter' || c === 'Space' || k === ' ') { e.preventDefault(); pickMenu(menuIdx); }
       else if (c === 'Digit1' || k === '1') { e.preventDefault(); setMenuIdx(0); closeStartMenu('tour'); }
       else if (c === 'Digit2' || k === '2') { e.preventDefault(); setMenuIdx(1); closeStartMenu('roam'); }
+      else if (c === 'Digit3' || k === '3') { e.preventDefault(); setMenuIdx(2); HT.film.open(); }
       return;
     }
     if (e.key === 'Control' || e.key === 'Meta') ctrl = true;
@@ -472,13 +473,17 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     const rx = gpDead(gp.axes[2] || 0), ry = gpDead(gp.axes[3] || 0);
     const df = (btn(12) ? 1 : 0) - (btn(13) ? 1 : 0), ds = (btn(15) ? 1 : 0) - (btn(14) ? 1 : 0);
     const pad = gp.pad || { x: 0, y: 0 }, grip = [18, 19, 20, 21].some(btn);
+    if (menuOpen && HT.film.isOpen) {   // the film has the controller: A pauses it, B or Start closes it
+      if (edge(0)) HT.film.toggle(); else if (edge(1) || edge(9)) HT.film.close(); if (edge(4)) HT.film.skip(-5); if (edge(5)) HT.film.skip(5);
+      gpPrev = gp.buttons.map(b => !!(b && b.pressed)); return out;
+    }
     if (menuOpen) {
       const axisDir = ly < -0.45 ? -1 : ly > 0.45 ? 1 : 0;
       if (edge(12) || (axisDir === -1 && gpMenuAxis !== -1)) { setMenuIdx(menuIdx - 1); out.active = true; }
       else if (edge(13) || (axisDir === 1 && gpMenuAxis !== 1)) { setMenuIdx(menuIdx + 1); out.active = true; }
       gpMenuAxis = axisDir;
       if (edge(4)) HT.show.step(-1); if (edge(5)) HT.show.step(1);   // L1 and R1 leaf through the pictures
-      if (edge(0) || edge(9)) { closeStartMenu(menuIdx === 0 ? 'tour' : 'roam'); out.active = true; }
+      if (edge(0) || edge(9)) { pickMenu(menuIdx); out.active = true; }
       gpPrev = gp.buttons.map(b => !!(b && b.pressed));
       return out;
     }
@@ -851,7 +856,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
       }
     });
     btn.addEventListener('focus', () => setMenuIdx(i));
-    btn.addEventListener('click', () => { setMenuIdx(i); closeStartMenu(i === 0 ? 'tour' : 'roam'); });
+    btn.addEventListener('click', () => { setMenuIdx(i); pickMenu(i); });
   });
 
   const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));

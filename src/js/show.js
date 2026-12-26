@@ -6,7 +6,7 @@ HT.show = (() => {
   const icon = () => { pause.innerHTML = playing ? '<svg viewBox="0 0 12 12"><path d="M2 1h3v10H2zM7 1h3v10H7z"/></svg>' : '<svg viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z"/></svg>'; pause.title = playing ? 'Pause the pictures' : 'Play the pictures'; pause.setAttribute('aria-label', pause.title); };
   const btns = pics.map((p, i) => { const b = document.createElement('button'); b.type = 'button'; b.title = p.alt; b.setAttribute('aria-label', p.alt); b.innerHTML = '<i></i>'; b.addEventListener('click', () => { b.blur(); go(i); }); dots.append(b); return b; });
   const pause = document.createElement('button'); pause.type = 'button'; pause.id = 'showPause'; pause.addEventListener('click', () => { pause.blur(); playing = !playing; icon(); queue(); }); dots.append(pause); icon();
-  const open = () => document.body.classList.contains('menu-open') && !document.hidden;
+  const open = () => document.body.classList.contains('menu-open') && !document.body.classList.contains('film-open') && !document.hidden;
   const queue = () => { clearTimeout(timer); if (playing) timer = setTimeout(() => open() ? go(at + 1) : queue(), HOLD); };
   async function go(i) {
     i = (i + pics.length) % pics.length; clearTimeout(timer); if (i === at) return queue(); const mine = ++turn, next = pics[i];
