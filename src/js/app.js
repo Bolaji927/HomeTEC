@@ -477,6 +477,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
       if (edge(0)) HT.film.toggle(); else if (edge(1) || edge(9)) HT.film.close(); if (edge(4)) HT.film.skip(-5); if (edge(5)) HT.film.skip(5);
       gpPrev = gp.buttons.map(b => !!(b && b.pressed)); return out;
     }
+    if (menuOpen && HT.show.clear && [0, 1, 9, 12, 13].some(edge)) { HT.show.back(); gpPrev = gp.buttons.map(b => !!(b && b.pressed)); out.active = true; return out; }   // the menu comes back before it takes a button
     if (menuOpen) {
       const axisDir = ly < -0.45 ? -1 : ly > 0.45 ? 1 : 0;
       if (edge(12) || (axisDir === -1 && gpMenuAxis !== -1)) { setMenuIdx(menuIdx - 1); out.active = true; }
@@ -810,7 +811,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     startMenuEl.setAttribute('aria-hidden', 'true');
     if (menuHideTimer) clearTimeout(menuHideTimer);
     menuHideTimer = setTimeout(() => { if (!menuOpen) startMenuEl.hidden = true; menuHideTimer = null; }, 380);
-    document.body.classList.remove('menu-open');
+    document.body.classList.remove('menu-open'); HT.show.back();
     dropKeys();
     drawBase(); mapKey = ''; drawMap();
     if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }

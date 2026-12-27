@@ -5,7 +5,7 @@ Interactive first-floor 3D walkthrough for the **Habitat for Humanity of Metro L
 ## Files
 
 - [`index.html`](index.html): the **standalone offline bundle**. Double-click it to open in Chrome, Edge, Firefox or Safari (2024 or newer), or host it with GitHub Pages. Don't edit it by hand.
-- [`film/`](film): the 76-second film of the building in three sizes. Keep this folder next to `index.html`; without it the film leaves the home screen and everything else still works.
+- [`film/`](film): the 76-second film of the building in two sizes, and a short clip of its first 3 seconds for the corner of the home screen. Keep this folder next to `index.html`; without it the film leaves the home screen and everything else still works.
 - `Dockerfile`, `Caddyfile`: a small web server for hosting the page, used by Railway.
 - [`src/`](src): the web page.
   - `DIY-Center-Walkthrough.html`: page shell and styles
@@ -19,7 +19,7 @@ Interactive first-floor 3D walkthrough for the **Habitat for Humanity of Metro L
   - `js/people.js`: draws the people in their poses
   - `js/props.js`: everything that can be moved: planning crates, furniture and people, table snapping, chair nesting and who sits where
   - `js/layouts.js`: saved layouts and their codes
-  - `js/film.js`: the film in the corner of the home screen, which grows when it is clicked
+  - `js/film.js`: the film in the corner of the home screen, which fills the screen when it is clicked
   - `js/show.js`: the rotating pictures behind the title screen
   - `js/app.js`: collision, controls, HUD, minimap, guided tour and the frame loop
   - `data/hometec.bin`: the finished building (shapes, surfaces and light), written by Blender
