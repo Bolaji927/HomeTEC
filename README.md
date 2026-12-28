@@ -6,7 +6,7 @@ Interactive first-floor 3D walkthrough for the **Habitat for Humanity of Metro L
 
 - [`index.html`](index.html): the **standalone offline bundle**. Double-click it to open in Chrome, Edge, Firefox or Safari (2024 or newer), or host it with GitHub Pages. Don't edit it by hand.
 - [`film/`](film): the 76-second film of the building in two sizes, and a short clip of its first 3 seconds for the corner of the home screen. Keep this folder next to `index.html`; without it the film leaves the home screen and everything else still works.
-- `Dockerfile`, `Caddyfile`: a small web server for hosting the page, used by Railway.
+- `Dockerfile`, `Caddyfile`: a small web server for hosting the page, used by Railway. It sends the page in parts (`node build.mjs web`), so it opens after about 12 MB instead of 60; the sharper pictures follow while people look around.
 - [`src/`](src): the web page.
   - `DIY-Center-Walkthrough.html`: page shell and styles
   - `js/plan.js`: floor-plan data
@@ -19,10 +19,14 @@ Interactive first-floor 3D walkthrough for the **Habitat for Humanity of Metro L
   - `js/people.js`: draws the people in their poses
   - `js/props.js`: everything that can be moved: planning crates, furniture and people, table snapping, chair nesting and who sits where
   - `js/layouts.js`: saved layouts and their codes
+  - `js/present.js`: the presentation. Its steps, words and views are the list at the top
+  - `js/sponsors.js`: the sponsor signs. Their sample names and places are the list at the top
+  - `js/boot.js`: keeps the home screen usable while the building loads
   - `js/film.js`: the film in the corner of the home screen, which fills the screen when it is clicked
   - `js/show.js`: the rotating pictures behind the title screen
   - `js/app.js`: collision, controls, HUD, minimap, guided tour and the frame loop
   - `data/hometec.bin`: the finished building (shapes, surfaces and light), written by Blender
+  - `data/small.bin`: half-size copies of the building's pictures for a quick start, written by `blender/small.py`
   - `data/people.bin`: the finished people (shapes, poses, pictures), written by `blender/people_pack.py`
   - `data/home/`: the title screen pictures, rendered in Blender
 - [`build.mjs`](build.mjs): run `node build.mjs` after changing the web page to rebuild `index.html`. No packages to install.
@@ -48,6 +52,8 @@ Scanned models and materials are from [Poly Haven](https://polyhaven.com) (CC0, 
 
 - **Title Screen**: nineteen path-traced pictures of the building and the people in it, inside and out, on a sunny day and at night with the lights on, change every few seconds while visitors choose **Guided Tour** or **Free Roam**. The dots, the pause button, the left and right arrow keys, and L1 and R1 on a controller control them.
 - **18-Stop Guided Tour**: Zero-backtrack clockwise walkthrough covering the Lobby, Collaborative Room 101, Coffee Bar & original overhead skylight, Storage 107, IT/AV 107A, Restrooms 109–112, Warming Kitchen 113, Offices 115–120, Open Office 121, Classrooms 102–105, and Corridor 106 (8 s single-angle stops, 5 s multi-angle views, enlarged Pause/Resume control).
+- **Presentation**: **Presentation** on the title screen, **Present** in the toolbar or `P` steps through the plan for a meeting: classes in 104 and 105, the big bench, the Collaborative Room full and cleared, everything put away in Storage 107, the offices, sponsors and what to agree on. `→`, `Space`, a click or a slide clicker goes on and `←` goes back; on a controller `A` and `B`. Move, drag or press `P` to look around from any step, and `P` again to return. `Esc` ends it and puts your own layout back. On a Steam Controller the lower left back button (L5) starts it, steps out and returns.
+- **Sponsor Preview**: `G`, the **Sponsors** menu or the lower right back button of a Steam Controller (R5) shows sample sponsor names on classrooms 102 to 105, the siding wall, the electrical wall crate, beside the main TV and under the slogan in the lobby. Type other names in the menu to try them; they stay in that browser.
 - **Toolbar**: a bar across the top holds every setting: Start menu, Guided tour, Rooms, Furniture, People, Props, Layouts, Light, View and Overview. `B` or the small arrow at its right end hides it and brings it back. `Start` on a controller opens it; the d-pad moves, `A` chooses, `B` closes.
 - **Folding Tables and Nesting Chairs**: every table is 54 x 27 in., 29 1/2 in. high, on locking wheels, with two rolling chairs. Two depths make one length, so tables line up in any direction. Click a table or chair (or press `A`) and choose **Move**, **Fold** or **Hide**. `X` folds or opens the table in front of you, also while you carry it. With **Snapping** on (Furniture menu), tables link edge to edge, a short side links to either half of a long side, folded tables nest, and chairs flip up their seats and nest into a stack. Click any chair in a stack to take it out. Tables and chairs each have their own switch. Classroom 105 uses four of the same tables pushed together.
 - **People**: fifteen visitors aged 18 to 72, four teachers in blue Habitat shirts and the Program Director. One teacher stands in the Collaborative Room from the start; everyone else comes when you ask:

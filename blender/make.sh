@@ -19,5 +19,6 @@ run 5 'clean the light' "$PY" 5_finish_light.py 012
 run 6 'pack for the web' "$PY" 6_export.py
 if [ "$from" -le 7 ]; then echo '== evening skies and sharper scans for the pictures'; node polyhaven.mjs sky 4k qwantani_dusk_2_puresky qwantani_night_puresky qwantani_sunset_puresky kloofendal_48d_partly_cloudy_puresky; CACHE=$PWD/cache/hi node polyhaven.mjs tex 2k $(grep -oP "(?:scan|strips)\('\w+', '\K\w+" 2_textures.py | sort -u); mkdir -p work/hi; CACHE=$PWD/cache/hi WORK=$PWD/work/hi "$PY" 2_textures.py > /dev/null; fi
 # the people (src/data/people.bin) are made apart from this, with people.py, people_scene.py and people_pack.py; see people.py. Without their shapes in cache/people/look the pictures below come out with empty rooms
+run 6 'half-size pictures, so the hosted page opens sooner' "$PY" small.py
 run 7 'home screen pictures' "$B" -b work/hometec.blend -P home.py -- 2560 896 all
 cd .. && node build.mjs

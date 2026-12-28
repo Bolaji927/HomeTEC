@@ -36,7 +36,8 @@ HT.createPeople = async ({ THREE, stage, wake, shadows }) => {
   const figure = id => { if (made.has(id)) return made.get(id); const w = { id, big: false, mesh: null }; made.set(id, w);
     w.ready = (async () => { const [pose, a, b] = await Promise.all([shapes(id), look(id, false), files.picture(`w/${id}_n`, { imageOrientation: 'flipY' })]), tex = (img, srgb) => { const t = new THREE.Texture(img); t.flipY = false; t.anisotropy = stage.aniso; if (srgb) t.encoding = THREE.sRGBEncoding; t.needsUpdate = true; return t; }, map = tex(a, true), normalMap = tex(b), S = o => new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 1, side: THREE.DoubleSide, ...o });
       const mats = [S({ normalMap }), S({ alphaTest: 0.3, alphaToCoverage: true }), S({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })]; mats[0].normalScale.set(0.8, 0.8);
-      const m = new THREE.Mesh(pose('stand'), mats); m.castShadow = m.receiveShadow = true; m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.3, side: THREE.DoubleSide }); stage.rad.attach(m); Object.assign(w, { pose, map, mesh: m }); return w; })(); return w; };
+      const m = new THREE.Mesh(pose('stand'), mats); m.castShadow = m.receiveShadow = true; m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.3, side: THREE.DoubleSide }); stage.rad.attach(m); Object.assign(w, { pose, map, mesh: m }); return w; })(); w.ready.catch(() => made.delete(id)); return w; };
+  const warm = async ids => { for (const id of ids) await figure(id).ready.catch(() => {}); };   // fetched ahead, one after the other, before they are needed
   // puts the figure of a piece (props.js) in the pose it should have, or takes it out of sight; -> nothing to wait for
   const show = c => { const id = c.who.id; if (!c.on) { if (c.fig) c.fig.visible = false; return; } const pose = () => HT.POSES[c.f][0];
     if (c.fig) { const g = made.get(id).pose(pose()); c.fig.geometry = g; c.fig.visible = true; return; }
@@ -44,5 +45,5 @@ HT.createPeople = async ({ THREE, stage, wake, shadows }) => {
   // up close a figure wears its full-size picture, further away a quarter of it
   const tick = (l, eye) => { if (stage.touch) return; for (const c of l) { if (!c.on || !c.fig) continue; const w = made.get(c.who.id), d = Math.hypot(c.x - eye.x, c.y + 4 - eye.y, c.z - eye.z), big = d < (w.big ? BLUR : SHARP); if (big === w.big || w.busy) continue; w.busy = true; look(w.id, big).then(b => { const old = w.map.image; w.map.image = b; w.map.needsUpdate = true; w.big = big; w.busy = false; if (old && old.close) setTimeout(() => old.close(), 1500); wake(200); }).catch(() => { w.busy = false; }); } };
   const faces = new Map(), face = id => { if (!faces.has(id)) faces.set(id, URL.createObjectURL(new Blob([files.raw(`w/${id}_f`)], { type: 'image/avif' }))); return faces.get(id); };
-  return { list, show, tick, face };
+  return { list, show, tick, face, warm };
 };

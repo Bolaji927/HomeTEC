@@ -133,7 +133,7 @@ body:not(.menu-open) #showBar{opacity:0;visibility:hidden;pointer-events:none}
 #showDots button:hover i{background:#fff}#showDots button.on{width:32px}#showDots button.on i{width:22px;background:var(--accent)}
 #showDots #showPause{width:30px;color:#fff}#showPause svg{width:12px;height:12px;fill:currentColor}
 #showDots button:focus-visible{outline:2px solid #fff;outline-offset:-2px;border-radius:8px}
-body.opening #startMenu .sm-btn{opacity:.55;cursor:default}
+#startMenu .sm-btn.waiting .sm-arrow{animation:wait 1s ease-in-out infinite alternate}@keyframes wait{to{opacity:.25}}
 /* while someone leafs through the pictures, everything but the picture controls steps aside */
 #startMenu,#film,#loading{transition:opacity .45s ease,visibility .45s ease}
 body.pics.menu-open #startMenu,body.pics.menu-open #film,body.pics #loading:not(.fail){opacity:0;visibility:hidden;pointer-events:none}
@@ -302,6 +302,29 @@ body.touch-ui #crateBar:not([hidden])~#furnChip{display:none}
 body.touring #furnAsk,body.touring #furnChip,body.menu-open #furnAsk,body.menu-open #furnChip,body.menu-open #crateBar,body.menu-open #selBar,body.touring #selBar,body.menu-open .bar-panel{display:none}
 body.touch-ui #crateBar{bottom:auto;padding:6px 6px 6px 12px}
 body.touch-ui #crateBar b{white-space:nowrap}
+/* ---------- presentation and sponsor names ---------- */
+body.presenting #acts,body.presenting #barShow,body.presenting #tag,body.presenting #mapbox,body.presenting #cross,body.presenting #hint,body.presenting #mCtrl,body.presenting #doorCue,body.presenting .bar-panel,body.presenting #furnAsk,body.presenting #furnChip,body.presenting #selBar,body.presenting #crateBar{display:none!important}
+#presentCard{position:fixed;z-index:6;left:max(clamp(16px,2.4vw,44px),env(safe-area-inset-left,0px));bottom:calc(clamp(14px,3vh,36px) + env(safe-area-inset-bottom,0px));width:min(clamp(440px,44vw,860px),calc(100vw - 32px));background:rgba(255,255,255,.95);border-radius:14px;box-shadow:0 14px 44px rgba(0,0,0,.32);overflow:hidden}
+#presentCard[hidden],#presentAway[hidden]{display:none}
+#presentCard .ps-main{padding:clamp(16px,1.6vw,30px) clamp(18px,1.8vw,34px) clamp(10px,1vw,18px)}
+#presentCard h2{margin:0 0 .3em;font-size:clamp(23px,2.15vw,42px);line-height:1.12;font-weight:800;color:#1f3f63;text-wrap:balance}
+#presentCard p{margin:0;font-size:clamp(15.5px,1.2vw,23px);line-height:1.42;color:#2b3137;text-wrap:pretty}
+#psPoints{margin:.2em 0 0;padding:0 0 0 1.1em;font-size:clamp(17px,1.4vw,27px);line-height:1.35;font-weight:600}#psPoints li+li{margin-top:.35em}#psPoints li::marker{color:var(--accent)}
+#psFacts{display:flex;flex-wrap:wrap;gap:clamp(18px,2.4vw,44px);padding:0 clamp(18px,1.8vw,34px) clamp(12px,1.1vw,20px)}#psFacts[hidden],#presentCard [hidden]{display:none}
+#psFacts b{display:block;font-size:clamp(32px,3.1vw,60px);line-height:1;font-weight:800;color:#c2520a;font-variant-numeric:tabular-nums}#psFacts span{display:block;margin-top:4px;font-size:clamp(13.5px,1vw,19px);max-width:15em;color:#3c444b}
+.ps-bar{display:flex;align-items:center;gap:8px;padding:9px clamp(12px,1.2vw,22px);background:#1f3f63;color:#fff}
+.ps-bar button,#presentAway button{font:600 14px Archivo,system-ui,sans-serif;color:#fff;background:transparent;border:1px solid rgba(255,255,255,.4);border-radius:8px;height:36px;padding:0 13px;cursor:pointer;white-space:nowrap}
+.ps-bar button:hover{background:rgba(255,255,255,.14)}.ps-bar button:disabled{opacity:.4;cursor:default}#psNext,#psReturn{background:#c2520a!important;border-color:#c2520a!important;min-width:84px}#psNext:hover,#psReturn:hover{background:#d9600f!important}
+.ps-bar button:focus-visible,#presentAway button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#psDots{display:flex;flex:1;justify-content:center}#psDots button{border:0;height:36px;padding:0 4px;background:none}#psDots i{display:block;width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.42)}#psDots button:hover i{background:#fff}#psDots .on i{background:#fff;transform:scale(1.35)}
+#psStep{font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#presentCard.busy #psNext{animation:psWait 1s ease-in-out infinite alternate}@keyframes psWait{to{opacity:.55}}
+#presentAway{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;filter:drop-shadow(0 6px 18px rgba(0,0,0,.35))}#presentAway button{height:42px}#presentAway kbd{margin-left:9px;font:inherit;opacity:.8}#psQuit{background:#1f3f63!important;font-size:20px!important}
+.sp-form{padding:0 6px}.sp-form label{display:block;margin:0 0 8px;font-size:12.5px}.sp-form input{display:block;width:100%;box-sizing:border-box;margin-top:3px;height:34px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.32);background:rgba(255,255,255,.1);color:#fff;font:500 14px Archivo,system-ui,sans-serif;-webkit-user-select:text;user-select:text}.sp-form input::placeholder{color:rgba(229,235,242,.62)}.sp-form input:focus-visible{outline:2px solid #ffb07c;outline-offset:1px}
+.bp-sponsors{width:min(320px,calc(100vw - 16px))}
+@media (max-width:680px){#presentCard{left:10px;right:10px;width:auto;bottom:calc(10px + env(safe-area-inset-bottom,0px))}#psDots{display:none}#psStep{flex:1;text-align:center}}
+@media (max-height:500px){#presentCard{width:min(430px,52vw)}#presentCard h2{font-size:18px}#presentCard p{font-size:13px;line-height:1.3}#psFacts b{font-size:22px}#psFacts span{font-size:12px;margin-top:1px}#psPoints{font-size:14px}#psDots{display:none}#psStep{flex:1;text-align:center}.ps-bar{padding:5px 10px}.ps-bar button{height:32px;padding:0 9px;font-size:13px}#psNext{min-width:60px}}
+@media (prefers-reduced-motion:reduce){#presentCard.busy #psNext{animation:none}}
 </style>
 </head><body class="menu-open opening">
 <div id="show">
@@ -352,6 +375,13 @@ body.touch-ui #crateBar b{white-space:nowrap}
      <span class="sm-sub">Explore at your own pace with keyboard, touch, or controller</span>
     </span>
    </button>
+   <button id="startShowBtn" class="sm-btn" type="button" role="option" aria-selected="false">
+    <span class="sm-arrow" aria-hidden="true">▶</span>
+    <span class="sm-copy">
+     <span class="sm-label">Presentation</span>
+     <span class="sm-sub">Classrooms and storage step by step, for a meeting</span>
+    </span>
+   </button>
   </div>
   <div class="sm-foot">
    <span class="mouse-only">Click or use <kbd>↑</kbd><kbd>↓</kbd> + <kbd>Enter</kbd> · Pictures <kbd>←</kbd><kbd>→</kbd> · Controller <kbd>A</kbd>, <kbd>L1</kbd><kbd>R1</kbd></span>
@@ -394,6 +424,7 @@ body.touch-ui #crateBar b{white-space:nowrap}
 <noscript><div style="position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#12365f;color:#fff;padding:24px;text-align:center;font:600 16px/1.5 system-ui,sans-serif">Please enable JavaScript and open this file in Chrome, Edge, Safari, or Firefox to view the 3D walkthrough.</div></noscript>
 <script src="js/show.js"></script>
 <script src="js/film.js"></script>
+<script src="js/boot.js"></script>
 <script src="vendor/three.min.js"></script>
 <script src="js/plan.js"></script>
 <script src="js/radiance.js"></script>
@@ -407,5 +438,7 @@ body.touch-ui #crateBar b{white-space:nowrap}
 <script src="js/units.js"></script>
 <script src="js/props.js"></script>
 <script src="js/layouts.js"></script>
+<script src="js/sponsors.js"></script>
+<script src="js/present.js"></script>
 <script src="js/app.js"></script>
 </body></html>

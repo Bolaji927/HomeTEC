@@ -95,6 +95,7 @@ const imgData = img => { const c = document.createElement('canvas'); c.width = i
 
 
 const fail = msg => { const l = $('#loading'); l.hidden = false; l.classList.add('fail'); l.textContent = msg; };
+HT.onProgress = HT.boot.progress;   // before the first file is asked for
 Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.openFiles()]).then(async ([fImg, cImg, rImg, files]) => {
   const G = P.grid;
   const floorD = imgData(fImg), roomD = imgData(rImg);
@@ -114,7 +115,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     const paint = (no, x0, x1, z0, z1, f) => { const v = (P.rooms.findIndex(r => r.no === no) + 1) * 10; for (let px = Math.floor((x0 - G.x0) * G.ppf); px < Math.floor((x1 - G.x0) * G.ppf); px++) for (let pz = Math.ceil((z0 - G.y0) * G.ppf); pz < Math.floor((z1 - G.y0) * G.ppf); pz++) { roomD.data[(pz * rImg.width + px) * 4] = v; f && f(px, pz); } };
     paint('103', 92.55, 97.2, 45.3, 65.1, (px, pz) => { const fo = (pz * fImg.width + px) * 4, src = (pz * fImg.width + Math.floor((92.3 - G.x0) * G.ppf)) * 4; if (!floorD.data[fo]) for (let k = 0; k < 4; k++) floorD.data[fo + k] = floorD.data[src + k]; });
     paint('107', 82.3, 82.95, 17, 20); paint('107A', 29.9, 37, 1.5, 8.25); }
-  let props = null;   // planning crates and movable furniture, see props.js
+  let present = { on: false, live: false }, sponsors = { on: false }, props = null;   // presentation and sponsor signs; planning crates and movable furniture, see props.js
   const blocked = (x, z) => {
     for (let a = 0; a < 12; a++) {
       const px = x + Math.cos(a / 12 * 6.283) * RAD, pz = z + Math.sin(a / 12 * 6.283) * RAD;
@@ -139,9 +140,9 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   let camY = -3 + EYE;
   let mode = 'walk';
   let menuOpen = true, menuIdx = 0, menuTiltX = 0, menuTiltY = 0, roamGlide = null, hintTimer = null;
-  const startMenuEl = $('#startMenu'), menuBtns = [$('#startTourBtn'), $('#startRoamBtn'), $('#filmBtn')], pickMenu = i => { if (i === 2) HT.film.open(); else closeStartMenu(i === 0 ? 'tour' : 'roam'); };
+  const startMenuEl = $('#startMenu'), menuBtns = [$('#startTourBtn'), $('#startRoamBtn'), $('#startShowBtn'), $('#filmBtn')], pickMenu = i => { if (i === 3) HT.film.open(); else closeStartMenu(['tour', 'roam', 'present'][i]); };
   const setMenuIdx = (idx, focusBtn = false) => {
-    const n = HT.film.gone ? 2 : 3; menuIdx = (idx + n) % n;
+    const n = HT.film.gone ? 3 : 4; menuIdx = (idx + n) % n;
     menuBtns.forEach((b, i) => { b.classList.toggle('selected', i === menuIdx); b.setAttribute('aria-selected', i === menuIdx ? 'true' : 'false'); });
     if (focusBtn) menuBtns[menuIdx].focus({ preventScroll: true });
   };
@@ -149,7 +150,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   wake = (ms = 700) => { idleUntil = Math.max(idleUntil, performance.now() + ms); };
   let nextTime = () => {}, flipLamps = () => {};
   let statusToast = '', statusToastUntil = 0;
-  const flashToast = (msg, ms = 2200) => { statusToast = msg; statusToastUntil = performance.now() + ms; wake(ms + 150); };
+  let muted = 0; const flashToast = (msg, ms = 2200) => { if (muted) return; statusToast = msg; statusToastUntil = performance.now() + ms; wake(ms + 150); };
 
   // pre-index interactive door slabs once for fast click & hover raycasting
   const doorBySlab = new Map();
@@ -213,7 +214,8 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
       else if (c === 'Enter' || k === 'Enter' || c === 'Space' || k === ' ') { e.preventDefault(); pickMenu(menuIdx); }
       else if (c === 'Digit1' || k === '1') { e.preventDefault(); setMenuIdx(0); closeStartMenu('tour'); }
       else if (c === 'Digit2' || k === '2') { e.preventDefault(); setMenuIdx(1); closeStartMenu('roam'); }
-      else if (c === 'Digit3' || k === '3') { e.preventDefault(); setMenuIdx(2); HT.film.open(); }
+      else if (c === 'Digit3' || k === '3') { e.preventDefault(); setMenuIdx(2); closeStartMenu('present'); }
+      else if (c === 'Digit4' || k === '4') { e.preventDefault(); setMenuIdx(3); HT.film.open(); }
       return;
     }
     if (e.key === 'Control' || e.key === 'Meta') ctrl = true;
@@ -231,6 +233,8 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     if (e.code === 'KeyM') toggleMode();
     if (e.code === 'KeyT' && !e.repeat) nextTime();
     if (e.code === 'KeyL' && !e.repeat) flipLamps();
+    if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey) sponsors.toggle();
+    if (e.code === 'KeyP' && !e.repeat && !e.ctrlKey && !e.metaKey) present.start();
     if (e.code === 'KeyR' && !tour.on && !e.ctrlKey && !e.metaKey) props.turn();
     if ((e.code === 'KeyX' || e.code === 'KeyF') && !e.repeat && !tour.on) foldAt();
     if (e.code === 'KeyH' && !e.repeat && !tour.on) props.asked ? props.answer('hide') : props.held ? props.held.p.furn && props.hide(props.held) : props.forAll('hide');
@@ -257,7 +261,9 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   const flyPush = (nx, ny, amt) => { fly.to = null; doorRC.setFromCamera({ x: nx, y: ny }, camera); const d = doorRC.ray.direction, k = amt * Math.max(5, Math.min(60, fly.y / Math.max(0.35, -d.y))) * 9; fly.vx += d.x * k; fly.vy += d.y * k; fly.vz += d.z * k; wake(); };   // a glide toward a point on the screen
   const flyPan = (dx, dy) => { fly.to = null; const k = Math.max(6, fly.y / Math.max(0.35, Math.sin(-fly.pitch))) * 0.0015, c = Math.cos(fly.yaw), n = Math.sin(fly.yaw); fly.x -= (dx * c + dy * n) * k; fly.z -= (dy * c - dx * n) * k; };
   let drag = null, downPt = null, downOnDoor = false;
+  let tap = null; const settleTap = (x, y) => { const t = tap; tap = null; if (t && present.live && Math.hypot(x - t.x, y - t.y) < 8) present.next(); };   // during a presentation a click is Next and a drag looks around
   canvas.addEventListener('pointerdown', e => {
+    if (present.live && !menuOpen) { tap = e.button ? null : { x: e.clientX, y: e.clientY }; return; }
     if (menuOpen || e.pointerType === 'touch') return;
     roamGlide = null;
     wake();
@@ -276,6 +282,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   canvas.addEventListener('contextmenu', e => { if (mode === 'orbit' || e.ctrlKey) e.preventDefault(); });
   addEventListener('pointerup', () => drag = null);
   canvas.addEventListener('pointerup', e => {
+    if (tap) return settleTap(e.clientX, e.clientY);
     if (menuOpen || e.pointerType === 'touch' || !downPt) return;
     const moved = Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y);
     downPt = null; if (band) { bandEnd(e.clientX, e.clientY); return; }
@@ -289,7 +296,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     const ny = locked ? 0 : -(e.clientY / innerHeight) * 2 + 1;
     useAt(nx, ny);
   });
-  canvas.addEventListener('pointercancel', () => { props.release(); downPt = null; band = null; bandEl.hidden = true; });
+  canvas.addEventListener('pointercancel', () => { tap = null; props.release(); downPt = null; band = null; bandEl.hidden = true; });
   let lastHoverCheck = 0;
   addEventListener('mousemove', e => {
     if (menuOpen) {
@@ -300,6 +307,8 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
       }
       return;
     }
+    if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8) { tap = null; present.roam(); drag = { x: e.clientX, y: e.clientY, pan: false }; return; }
+    if (present.live) return;
     if (document.pointerLockElement === canvas) { (mode === 'walk' ? look : flyLook)(e.movementX, e.movementY); wake(); return; }
     if (band) { if (!band.lock) bandTo(e.clientX, e.clientY); return; }
     if (props.sliding) { if (props.sliding.moved || (downPt && Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) > 6)) { doorCue.hidden = true; props.slideTo((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1, mode === 'walk'); } return; }
@@ -386,7 +395,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   // canvas touch look + pinch zoom (overview) + tap-to-open-door
   let pinchDist = 0;
   canvas.addEventListener('touchstart', e => {
-    if (menuOpen) return;
+    if (menuOpen || present.live) return;
     roamGlide = null;
     isTouch = true; enableTouchUI(); updateOrientation(); $('#hint').classList.add('gone'); wake();
     if (mode === 'orbit' && e.targetTouches.length === 2) {
@@ -455,6 +464,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   steamBtn.addEventListener('click', async () => { steamBtn.blur(); if (steam.live) return; const r = await steam.connect(); if (r === 'ok') { steamNote.textContent = 'Linked. If nothing happens, press any button on the controller to wake it.'; steamNote.hidden = steam.live; return; }
     steamNote.textContent = r === 'busy' ? 'Another program is holding the controller. Close Steam and try again.' : r === 'cancelled' ? 'No controller was chosen. On Linux you can also hold its Menu button (≡) for one second, then press any button.' : 'This browser would not open the device list. On Linux, hold the controller\u2019s Menu button (≡) for one second, then press any button.'; steamNote.hidden = false; });
   const pollGamepadWake = () => {
+    if (!window.__ready) return;
     const gp = navigator.getGamepads && [...navigator.getGamepads()].find(g => g && (g.axes.slice(0, 4).some(a => Math.abs(a) > 0.16) || g.buttons.some(b => b.pressed) || (steam.isSteam(g) && g.mapping !== 'standard' && (g.axes[6] || g.axes[7]))));
     if (gp) wake(400); if (performance.now() - last > 90) readGamepad(0);   // a browser that stops drawing a still picture must not miss a quick press
   };
@@ -472,7 +482,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     const lx = gpDead(gp.axes[0] || 0), ly = gpDead(gp.axes[1] || 0);
     const rx = gpDead(gp.axes[2] || 0), ry = gpDead(gp.axes[3] || 0);
     const df = (btn(12) ? 1 : 0) - (btn(13) ? 1 : 0), ds = (btn(15) ? 1 : 0) - (btn(14) ? 1 : 0);
-    const pad = gp.pad || { x: 0, y: 0 }, grip = [18, 19, 20, 21].some(btn);
+    const pad = gp.pad || { x: 0, y: 0 }, grip = btn(18) || btn(19);   // L4 and R4 run; L5 is the presentation, R5 the sponsor signs
     if (menuOpen && HT.film.isOpen) {   // the film has the controller: A pauses it, B or Start closes it
       if (edge(0)) HT.film.toggle(); else if (edge(1) || edge(9)) HT.film.close(); if (edge(4)) HT.film.skip(-5); if (edge(5)) HT.film.skip(5);
       gpPrev = gp.buttons.map(b => !!(b && b.pressed)); return out;
@@ -489,6 +499,12 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
       return out;
     }
     if (gp.buttons.some(b => b && b.pressed) || lx || ly || rx || ry || pad.x || pad.y) byPad(true);
+    if (edge(21)) { sponsors.toggle(); out.active = true; }
+    if (edge(20)) { props.shut(); tools.leave(); !present.on ? present.start() : present.live ? present.roam() : present.resume(); gpPrev = gp.buttons.map(b => !!(b && b.pressed)); out.active = true; return out; }
+    if (present.live) {   // A or R1 goes on, B or L1 goes back, Start ends it, a stick or the trackpad looks around
+      if (edge(0) || edge(5) || edge(15) || edge(17)) present.next(); else if (edge(1) || edge(4) || edge(14)) present.back(); else if (edge(9)) present.end(); else if (edge(3)) nextTime(); else if (Math.max(Math.abs(lx), Math.abs(ly), Math.abs(rx), Math.abs(ry)) > 0.3) present.roam();
+      gpPrev = gp.buttons.map(b => !!(b && b.pressed)); wake(400); return out;
+    }
     if (tools.inside()) {   // the toolbar has the controller until B or Start
       const h = lx < -0.5 ? 'left' : lx > 0.5 ? 'right' : ly < -0.5 ? 'up' : ly > 0.5 ? 'down' : '', d = edge(14) ? 'left' : edge(15) ? 'right' : edge(12) ? 'up' : edge(13) ? 'down' : h && h !== gpBarAxis ? h : ''; gpBarAxis = h;
       if (d) tools.go(d); else if (edge(0)) tools.go('ok'); else if (edge(1)) tools.go('back'); else if (edge(9)) tools.leave();
@@ -642,7 +658,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
   addEventListener('resize', resize); resize();
 
   // ---------- time of day and lamps ----------
-  const relight = async (o = {}) => { rad.set(o); let cv = null; await rad.apply((t, lamps) => { if (stage.post) stage.post.hold(); cv = ceilGroup.visible; ceilGroup.visible = true; stage.world(t, lamps); (C.skyViews || []).forEach(m => m.color.copy(m.userData.c).multiplyScalar(t.stars ? 0.012 : t.sun ? 0.62 : 1.15)); }); if (cv === null) return; ceilGroup.visible = cv; updateShadows(); wake(1600); };
+  const relight = async (o = {}) => { rad.set(o); let cv = null; const first = !window.__stats; await rad.apply((t, lamps) => { if (stage.post) stage.post.hold(); cv = ceilGroup.visible; ceilGroup.visible = true; stage.world(t, lamps); (C.skyViews || []).forEach(m => m.color.copy(m.userData.c).multiplyScalar(t.stars ? 0.012 : t.sun ? 0.62 : 1.15)); }).catch(e => { if (first) throw e; flashToast('That light did not load. Check the connection and try again', 3600); }); if (cv === null) return; ceilGroup.visible = cv; updateShadows(); wake(1600); };
 
   rad.init(C.light); rad.attach(scene); await relight(); window.__stats = { ...C.stats };
 
@@ -674,11 +690,18 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     { const m = tools.menu('tglProps', 'Props', { btn: props.btn, panel: props.panel }); void m; props.done = () => tools.shut(); }
     const toggles = { get: k => st[k], set: (k, v) => { st[k] = v; }, apply }, L = tools.menu('mnuLayouts', 'Layouts', { cls: 'bp-layouts', fill: () => lay.draw() }); L.done = () => tools.shut();
     const lay = HT.createLayouts({ props, rooms: P.rooms, roomAt, title, toast: flashToast, menu: L, toggles, here: () => mode === 'walk' ? roomAt(player.x, player.z) : fly.y < 13 ? roomAt(fly.x, fly.z) : null }); window.__lay = lay;
+    sponsors = HT.createSponsors({ THREE, stage, props, tools, wake: ms => wake(ms), shadows: updateShadows, toast: (m, ms) => flashToast(m, ms) }); window.__sponsors = sponsors;
     window.__tog = st; window.__applyTog = apply;
+    // the presentation: planned steps with their own camera, see present.js
+    { let top = false; const roofs = () => { ceilGroup.visible = C.street.visible = mode === 'walk' && !top; updateShadows(); };
+      present = HT.createPresent({ stage, props, people, lay, sponsors, tools, wake: ms => wake(ms), top: v => { if (v !== top) { top = v; roofs(); } }, quiet: async f => { muted++; try { return await f(); } finally { muted--; } },
+        plain: () => { st.free = st.tables = st.chairs = st.teacher = false; apply(); },
+        toWalk: v => { if (tour.on) endTour(); if (document.pointerLockElement) document.exitPointerLock(); dropKeys(); roamGlide = null; canvas.classList.remove('door-hover'); doorCue.hidden = true; $('#hint').classList.add('gone'); statusToastUntil = 0; if (mode !== 'walk') toggleMode(); top = false; roofs(); labels.hidden = true; if (!v) return; const f = blocked(v[0], v[2]) ? findFree(v[0], v[2]) : [v[0], v[2]]; Object.assign(player, { x: f[0], z: f[1], yaw: v[3], pitch: v[4], vx: 0, vz: 0 }); camY = heightAt(...f) + EYE; },
+        toFly: v => { top = false; fly.seen = true; if (mode === 'walk') toggleMode(); Object.assign(fly, { x: v[0], y: v[1], z: v[2], yaw: v[3], pitch: v[4], to: null, vx: 0, vy: 0, vz: 0 }); } }); window.__present = present; }
     { const N = { day: 'Day', golden: 'Golden hour', night: 'Night' }, K = Object.keys(N), G = tools.menu('mnuLight', 'Light', { cls: 'bp-light' }); G.head('Time of day'); const time = k => { relight({ time: k }); pT.set(k); }, pT = G.pick(Object.entries(N), 'day', time); pT.id = 'tglTime';
       const lamps = on => { relight({ lamps: on }); bL.set(on); }, bL = G.flip('tglLamps', 'Lights', true, lamps, 'L'); G.note('T changes the time of day.', 'mouse-only');
       nextTime = () => { const k = K[(K.indexOf(rad.time) + 1) % 3]; time(k); flashToast(N[k], 1600); }; flipLamps = () => { lamps(!rad.lamps); flashToast(rad.lamps ? 'Lights on' : 'Lights off', 1600); }; window.__light = { time, lamps, rad, relight }; }
-    ['mnuRooms', 'mnuFurniture', 'mnuPeople', 'tglProps', 'mnuLayouts', 'mnuLight', 'mnuView'].forEach(id => tools.bar.insertBefore($('#' + id), tools.bar.querySelector('.bar-gap')));   // in the order people need them
+    ['mnuRooms', 'mnuFurniture', 'mnuPeople', 'tglProps', 'mnuLayouts', 'mnuSponsors', 'mnuLight', 'mnuView'].forEach(id => tools.bar.insertBefore($('#' + id), tools.bar.querySelector('.bar-gap')));   // in the order people need them
   }
 
   // ---------- guided tour: zero-backtrack clockwise walkthrough with smooth easing and auto-opening doors ----------
@@ -796,6 +819,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     snapToStop(pi, pi === tour.i ? 0 : viewsOf(TOUR[pi]).length - 1);
   };
   const tourBtn = document.createElement('button'); tourBtn.id = 'tglTour'; tourBtn.textContent = 'Guided tour'; tourBtn.setAttribute('aria-pressed', 'false'); tools.top(tourBtn, $('#mnuRooms'));
+  const showBtn = document.createElement('button'); showBtn.id = 'btnPresent'; showBtn.textContent = 'Present'; showBtn.title = 'Classrooms and storage step by step, for a meeting (P)'; tools.top(showBtn, $('#mnuRooms')); showBtn.addEventListener('click', () => { showBtn.blur(); present.start(); });
   tourBtn.addEventListener('click', () => { tools.shut(); tour.on ? endTour() : startTour(); tourBtn.blur(); });
   const menuHudBtn = document.createElement('button'); menuHudBtn.id = 'btnMenu'; menuHudBtn.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6 1.4 7.2h1.9v6.6h3.5V9.6h2.4v4.2h3.5V7.2h1.9z"/></svg>Start menu'; menuHudBtn.title = 'Back to the start menu and its pictures'; tools.top(menuHudBtn, tourBtn);
   $('#tcEnd').addEventListener('click', endTour);
@@ -818,6 +842,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     if (action === 'tour') {
       roamGlide = null;
       startTour();
+    } else if (action === 'present') { roamGlide = null; present.start();
     } else {
       roamGlide = { t: 0, dur: 0.72, sx: camera.position.x, sz: camera.position.z, syaw: camera.rotation.y, spitch: camera.rotation.x };
       player.x = roamGlide.sx; player.z = roamGlide.sz; player.yaw = roamGlide.syaw; player.pitch = roamGlide.spitch;
@@ -828,6 +853,7 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     }
   }
   function openStartMenu() {
+    if (present.on) present.end();
     tools.leave();
     props.drop();
     if (tour.on) endTour();
@@ -921,6 +947,12 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
       camera.position.set(MENU_POSE.x, -3 + EYE, MENU_POSE.z);
       camera.rotation.order = 'YXZ';
       camera.rotation.set(MENU_POSE.pitch - curTiltY * 0.015, MENU_POSE.yaw - curTiltX * 0.022, 0);
+    } else if (present.live) {
+      if (present.frozen) return;   // the last picture stays while a room is set up, then fades into the new one
+      if (present.frame(dt, camera)) active = true;
+      if (props.any && props.tick(dt, true, false)) active = true;
+      labels.hidden = !present.names; if (present.names && active) { camera.updateMatrixWorld(); placeLabels(); }
+      const t = $('#toast'), m = now < statusToastUntil ? statusToast : ''; if (t.textContent !== m) { t.textContent = m; t.hidden = !m; }
     } else if (mode === 'walk') {
       if (roamGlide) {
         roamGlide.t = Math.min(roamGlide.dur, roamGlide.t + dt);
@@ -1019,8 +1051,8 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     genDoors.forEach(d => { const t = d.open ? 1 : 0; if (Math.abs(t - d.ang) > 0.002) { d.ang += (t - d.ang) * Math.min(1, dt * 6); d.pivot.rotation.y = d.thO * 0.985 * d.ang; active = true; } });
     swingDoors.forEach(d => { const t = d.open ? 1.5 : 0; if (Math.abs(t - d.ang) > 0.002) { d.ang += (t - d.ang) * Math.min(1, dt * 6); d.pivot.rotation.y = d.base + (d.hingeLeft ? -1 : 1) * d.ang; active = true; } });
 
-    if (!menuOpen && props.frame(dt, camera.position)) active = true;
-    stage.walking = mode === 'walk'; if (stage.eye(dt, mode !== 'walk')) active = true;
+    if (!menuOpen && props.frame(dt, camera.position)) active = true; sponsors.tick();
+    stage.walking = mode === 'walk' && !present.over; if (stage.eye(dt, !stage.walking)) active = true;
     if ((!active || menuOpen) && renderedFrames > 2) return;   // the pictures cover the building while the menu is open
     renderedFrames++;
     // adaptive resolution: drop the render scale a notch if frames run slow, restore it when there is headroom
@@ -1034,8 +1066,11 @@ Promise.all([loadImg(P.floorPng), loadImg(P.collPng), loadImg(P.roomPng), HT.ope
     if (window.__stats) { window.__stats.drawCalls = stage.post ? stage.post.calls : renderer.info.render.calls; window.__stats.triangles = stage.post ? stage.post.tris : renderer.info.render.triangles; }
   }
   requestAnimationFrame(frame);
-  $('#loading').hidden = true; document.body.classList.remove('opening'); HT.show.start();
+  $('#loading').hidden = true; document.body.classList.remove('opening'); HT.show.start(); menuIdx = Math.max(0, menuBtns.findIndex(b => b.classList.contains('selected')));
   window.__ready = true;
+  { const w = HT.boot.ready(); if (w && !HT.film.isOpen) closeStartMenu(w); }   // chosen while the building was still on its way
+  // what the first look did without: full-size colours and relief, then the light that moving a table asks for
+  (async () => { const l = [...C.late], go = async () => { for (let f; (f = l.shift());) { await f().catch(() => {}); wake(200); await new Promise(r => setTimeout(r, 30)); } }; await Promise.all([go(), go(), go()]); window.__full = true; await files.warm(['lm_20', 'lm_21', 'lm_22']); })();
   window.__p = player; window.__fly = fly; window.__stage = stage; window.__doors = genDoors; window.__allDoors = { gen: genDoors, rest: restDoors, swing: swingDoors };
 }).catch(e => { console.error(e); fail('Something went wrong while opening the building. Please reload the page, or try a recent version of Chrome, Edge or Firefox.'); });
 }

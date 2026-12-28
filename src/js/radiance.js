@@ -14,7 +14,7 @@ HT.createRadiance = ({ THREE, renderer, scene, sun, suns, touch, files }) => {
 
   // ---------- unpacking ----------
   const bytes = async name => { const b = await files.picture(name), c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); b.close(); return g.getImageData(0, 0, c.width, c.height).data; };
-  const four = [0, 1, 2, 3], loaded = {}, load = v => loaded[v] || (loaded[v] = Promise.all([bytes(`vol_${v}_ok`), ...four.map(l => bytes(`vol_${v}${l}`)), ...four.map(l => bytes(`dir_${v}${l}`))]).then(a => ({ valid: a[0], vol: a.slice(1, 5), dir: a.slice(5, 9) })));
+  const four = [0, 1, 2, 3], loaded = {}, part = k => loaded[k] || (loaded[k] = bytes(k).catch(e => { delete loaded[k]; throw e; })), load = async (v, w = layersFor()) => { const a = await Promise.all([part(`vol_${v}_ok`), ...['vol', 'dir'].flatMap(k => four.map(l => w[l][0] ? part(`${k}_${v}${l}`) : null))]); return { valid: a[0], vol: a.slice(1, 5), dir: a.slice(5, 9) }; };   // only the layers this time of day uses
   const f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer), half = x => { if (!(x > 6.2e-5)) return 0; f32[0] = x; return ((u32[0] >> 13) - 0x1c000) & 0x7fff; };
   const at = new Uint32Array(N); { let i = 0; for (let z = 0; z < NZ; z++) for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++, i++) at[i] = ((Math.floor(y / 5) * NZ + z) * NX * 5 + (y % 5) * NX + x) * 4; }
   const sq = new Float32Array(256).map((_, i) => (i / 255) ** 2);
@@ -75,9 +75,9 @@ HT.createRadiance = ({ THREE, renderer, scene, sun, suns, touch, files }) => {
   // ---------- shared shader inputs ----------
   const CW = 256, CH_ = 640, COLS = 8, ROWS = Math.ceil(NP / COLS), AW = CW * COLS, AH = CH_ * ROWS, v4 = a => new THREE.Vector4(...a);
   const U = { gVol: { value: null }, gDir: { value: null }, gPage: { value: null }, gPageS: { value: new THREE.Vector2(1, 1) }, gMap: { value: mapT }, gNoise: { value: noise }, gProbe: { value: null }, gPlane: { value: null }, gPlaneM: { value: new THREE.Matrix4() }, gPlaneS: { value: new THREE.Vector4(1, 1, 1, 0) },
-    gPos: { value: ZONES.map(r => v4([...r.p, 0])) }, gMin: { value: ZONES.map(r => v4([r.box[0], r.box[1], r.box[2], 0])) }, gMax: { value: ZONES.map(r => v4([r.box[3], r.box[4], r.box[5], 0])) }, gMode: { value: new THREE.Vector4(0, 0, 1, 1) }, gSunSoft: { value: new THREE.Vector4(1, 1, 1, 0) }, gLit: { value: 1 } };   // gMode: probes on, planar pass, outdoor reflections, small self-lit prints
+    gPos: { value: ZONES.map(r => v4([...r.p, 0])) }, gMin: { value: ZONES.map(r => v4([r.box[0], r.box[1], r.box[2], 0])) }, gMax: { value: ZONES.map(r => v4([r.box[3], r.box[4], r.box[5], 0])) }, gMode: { value: new THREE.Vector4(0, 0, 1, 1) }, gSunSoft: { value: new THREE.Vector4(1, 1, 1, 0) }, gLit: { value: 1 }, gFill: { value: 0 } };   // gMode: probes on, planar pass, outdoor reflections, small self-lit prints
   const GLSL = `
-    uniform highp sampler3D gVol, gDir; uniform highp sampler2D gPage, gMap, gNoise, gProbe, gPlane; uniform mat4 gPlaneM; uniform float gLit; uniform vec4 gPlaneS, gMode, gPos[${NP}], gMin[${NP}], gMax[${NP}]; uniform vec2 gPageS; varying highp vec3 vWP; varying vec3 vTint, vRM; varying highp vec2 vPage;
+    uniform highp sampler3D gVol, gDir; uniform highp sampler2D gPage, gMap, gNoise, gProbe, gPlane; uniform mat4 gPlaneM; uniform float gLit, gFill; uniform vec4 gPlaneS, gMode, gPos[${NP}], gMin[${NP}], gMax[${NP}]; uniform vec2 gPageS; varying highp vec3 vWP; varying vec3 vTint, vRM; varying highp vec2 vPage;
     vec4 gZone(vec3 p){ if (p.y > 12.75 || p.x < -12.0 || p.z < 0.0 || p.x > 115.6 || p.z > 68.0) return vec4(0.0); return texture2D(gMap, (p.xz - vec2(-12.0, 0.0)) / vec2(128.0, 68.0)); }
     void gFetch(vec3 p, out vec3 c, out vec3 d){ vec3 u = (p - vec3(-12.0, -2.7, 0.0)) / vec3(128.0, 15.0, 68.0); vec4 a = texture(gVol, u); c = a.rgb / a.a; d = (texture(gDir, u).xyz - 0.50196) * 2.0 / a.a; float l = length(d); if (l > 0.97) d *= 0.97 / l; }
     float gShape(vec3 d, vec3 n){ float r = length(d); if (r < 0.01) return 1.0; float q = 0.5 + 0.5 * dot(d, n) / r, p = 1.0 + 2.0 * r, a = (1.0 - r) / (1.0 + r); return a + (1.0 - a) * (p + 1.0) * pow(q, p); }
@@ -119,6 +119,7 @@ HT.createRadiance = ({ THREE, renderer, scene, sun, suns, touch, files }) => {
         vec3 gC, gD; vec3 gView = inverseTransformDirection(geometry.viewDir, viewMatrix);
         if (gIn) { gFetch(vWP + gG * mix(0.46, 0.32, abs(gG.y)), gC, gD); vec3 e; bool up = gG.y > 0.95 && vWP.y > -0.05 && vWP.y < 0.1; float gOc = vRM.z;
           if (vPage.x >= 0.0) e = texture2D(gPage, vPage / gPageS).rgb * clamp(gShape(gD, gN) / gShape(gD, gG), 0.6, 1.5); else e = gC * gShape(gD, gN) * gOc;
+          e += gFill * gOc * vec3(0.92, 0.97, 1.0);   // the roof is off: some of the sky reaches the walls the sun does not
           irradiance = vec3(0.0); iblIrradiance = e * PI; vec3 r = reflect(-gView, gN); r = normalize(mix(r, gN, pow2(material.specularRoughness) * 0.6)); radiance = gReflect(gz, vWP, r, material.specularRoughness, gC, gD) * mix(gOc, 1.0, 0.35);
           if (up && gMode.x > 0.5) { float ok; vec3 m = gFloorView(vWP, gN, material.specularRoughness, ok); radiance = mix(radiance, m, ok); }
           #ifdef CLEARCOAT

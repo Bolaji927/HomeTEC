@@ -1,4 +1,5 @@
 *
-!index.html
+!build.mjs
+!src
 !film
 !Caddyfile

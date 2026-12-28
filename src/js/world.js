@@ -1,11 +1,19 @@
 /* Unpacks the building that was modelled and lit in Blender (blender/6_export.py) and puts it on the stage. */
 window.HT = window.HT || {};
-// every file the page needs travels inside it as one block of text
+// index.html carries every file inside it as one block of text. The hosted page (build.mjs web) has a list in its place: packs that are needed to open, single files fetched when something asks for them,
+// and files that may come after the building is open. Every answer has the same shape
+HT.loaded = new Map(); HT.onProgress = () => {};
+const fetchBytes = async (url, size = 0, tell) => { for (let go = 0; ; go++) try { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); if (!size || !r.body) return new Uint8Array(await r.arrayBuffer()); const out = new Uint8Array(size), rd = r.body.getReader(); let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; out.set(value, n); n += value.length; tell(n / size); } if (n !== size) throw new Error(url + ' was cut short'); return out; } catch (e) { if (go > 2) throw e; await new Promise(r => setTimeout(r, 500 * 2 ** go)); } };
+const openList = async (id, list) => { const where = new Map(), one = new Map(), tell = (p, f) => { HT.loaded.set(p.url, [f * p.sent, p.sent]); const v = [...HT.loaded.values()]; HT.onProgress(v.reduce((s, q) => s + q[0], 0) / v.reduce((s, q) => s + q[1], 0)); }; list.packs.forEach(p => HT.loaded.set(p.url, [0, p.sent]));
+  await Promise.all(list.packs.map(async p => { const b = await fetchBytes(p.url, p.size, f => tell(p, f)); for (const [k, [o, l]] of Object.entries(p.index)) where.set(k, b.subarray(o, o + l)); }));
+  const get = k => where.has(k) ? where.get(k) : one.get(k) || one.set(k, fetchBytes(list.files[k]).then(b => { one.delete(k); return b; }, e => { one.delete(k); throw e; })).get(k), later = new Set(list.later || []), plain = new Set(list.plain || []);
+  return { has: k => where.has(k) || k in list.files, raw: k => where.get(k), late: k => later.has(k), warm: async l => { for (const k of l) if (!where.has(k)) await get(k).catch(() => {}); }, unzip: async k => { const b = await get(k); return plain.has(k) ? b : new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); },
+    picture: async (k, o = {}) => { const b = await get(k); return createImageBitmap(new Blob([b], { type: b[4] === 0x66 ? 'image/avif' : 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...o }); } }; };
 HT.openFiles = async (id = 'hometec') => {
-  const el = document.getElementById(id), text = el.textContent.trim(); el.remove();
+  const el = document.getElementById(id), text = el.textContent.trim(); el.remove(); if (text[0] === '{') return openList(id, JSON.parse(text));
   const bytes = Uint8Array.fromBase64 ? Uint8Array.fromBase64(text) : new Uint8Array(await (await fetch('data:application/octet-stream;base64,' + text)).arrayBuffer());
   const n = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true), index = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + n))), at = k => { const [o, l] = index[k]; return bytes.subarray(4 + n + o, 4 + n + o + l); };
-  return { has: k => k in index, raw: at, unzip: async k => new Uint8Array(await new Response(new Blob([at(k)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),
+  return { has: k => k in index, raw: at, late: () => false, warm: async () => {}, unzip: async k => new Uint8Array(await new Response(new Blob([at(k)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),
     picture: (k, o = {}) => createImageBitmap(new Blob([at(k)], { type: at(k)[4] === 0x66 ? 'image/avif' : 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...o }) };
 };
 HT.loadWorld = async ({ THREE, stage, files }) => {
@@ -19,8 +27,11 @@ HT.loadWorld = async ({ THREE, stage, files }) => {
   const geometry = s => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.nor, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(s.uv, 2)); g.setAttribute('tint', new THREE.BufferAttribute(s.tint, 4, true)); g.setAttribute('rm', new THREE.BufferAttribute(s.rm, 4, true)); g.setAttribute('lm', new THREE.BufferAttribute(s.lm, 2, true)); g.setIndex(new THREE.BufferAttribute(s.i, 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g; };
 
   // ---------- surfaces ----------
-  const textures = new Map(), waiting = []; const tex = (name, srgb, wrap = true) => { const k = name + srgb + wrap; if (textures.has(k)) return textures.get(k); const t = new THREE.Texture(); t.flipY = false; t.wrapS = t.wrapT = wrap ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = aniso; if (srgb) t.encoding = THREE.sRGBEncoding; textures.set(k, t);
-    waiting.push(files.picture(name, { imageOrientation: 'flipY' }).then(async b => { if (touch && b.width > 512) b = await createImageBitmap(b, { resizeWidth: b.width >> 1, resizeHeight: b.height >> 1, premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); t.image = b; t.generateMipmaps = true; t.needsUpdate = true; })); return t; };
+  const flat = document.createElement('canvas'); flat.width = flat.height = 1; { const g = flat.getContext('2d'); g.fillStyle = 'rgb(128,128,255)'; g.fillRect(0, 0, 1, 1); }   // a smooth surface, until its relief has arrived
+  const textures = new Map(), waiting = [], late = []; const tex = (name, srgb, wrap = true) => { const k = name + srgb + wrap; if (textures.has(k)) return textures.get(k); const t = new THREE.Texture(); t.flipY = false; t.wrapS = t.wrapT = wrap ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = aniso; if (srgb) t.encoding = THREE.sRGBEncoding; textures.set(k, t);
+    const fetchIt = k => files.picture(k, { imageOrientation: 'flipY' }).then(async b => { if (touch && b.width > 512 && k[0] !== 'q') b = await createImageBitmap(b, { resizeWidth: b.width >> 1, resizeHeight: b.height >> 1, premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); t.image = b; t.generateMipmaps = true; t.needsUpdate = true; });
+    if (files.has('q/' + name)) { waiting.push(fetchIt('q/' + name)); if (!touch) late.push(() => fetchIt(name)); }   // a phone keeps the half-size picture, it would have made one anyway
+    else if (files.late(name)) { t.image = flat; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; late.push(() => fetchIt(name).then(() => { t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; })); } else waiting.push(fetchIt(name)); return t; };
   const lamps = [], skyViews = [], col = c => new THREE.Color(c[0], c[1], c[2]);
   const mats = W.mats.map((m, id) => { if (!m) return null; const side = m.two ? THREE.DoubleSide : THREE.FrontSide, Std = THREE.MeshStandardMaterial; let r;
     if (m.cls === 'surf') { r = new Std({ side, map: tex(`s/${m.surf}_a`, true), normalMap: tex(`s/${m.surf}_n`, false) }); r.normalScale.set(m.ns, m.ns); r.userData.pack = true; }
@@ -72,5 +83,5 @@ HT.loadWorld = async ({ THREE, stage, files }) => {
   const { PIT, STR, LIFT, TREADS } = A, P = window.PLAN, lift = { y: -3, target: -3, dwell: 0, latch: false }, inLift = (x, z) => x >= LIFT.x0 && x <= LIFT.x1 && z >= LIFT.z0 && z <= LIFT.z1;
   const inPoly = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, zi] = p[i], [xj, zj] = p[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
   const heightAt = (x, z) => { if (x >= PIT.x0 && x <= PIT.x1 + 0.01 && z >= PIT.z0 && z <= PIT.z1) return inLift(x, z) ? lift.y : -3; if (x >= STR.x0 && x < PIT.x0 && z >= STR.z0 && z <= STR.z1) { for (const [a, b, h] of TREADS) if (x >= a && x < b) return h; return 0; } return inPoly(x, z, P.footprint) ? 0 : -3; };
-  return { root, units, unitParts, ceilGroup, street, liftG, skirt, gate, genDoors, restDoors, swingDoors, lift, inLift, heightAt, PIT, STR, LIFT, D: A.D, I0: A.I0, I1: A.I1, skyViews, dyn: A.dyn, tagRects: A.tagRects, pieces, liftOut, coll: await files.unzip('coll'), stats, light: W.lm };
+  return { root, units, unitParts, ceilGroup, street, liftG, skirt, gate, genDoors, restDoors, swingDoors, lift, inLift, heightAt, PIT, STR, LIFT, D: A.D, I0: A.I0, I1: A.I1, skyViews, dyn: A.dyn, tagRects: A.tagRects, pieces, liftOut, coll: await files.unzip('coll'), late, stats, light: W.lm };
 };

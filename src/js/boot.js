@@ -1,0 +1,11 @@
+/* While the building is still on its way the home screen already works: the pictures and the film play, and a choice made in the menu is remembered and carried out as soon as the building stands. */
+window.HT = window.HT || {};
+HT.boot = (() => {
+  const $ = s => document.querySelector(s), pill = $('#loading'), ids = { startTourBtn: 'tour', startRoamBtn: 'roam', startShowBtn: 'present' }, body = document.body; let wanted = null, share = 0, done = false;
+  const subs = new Map(Object.keys(ids).map(id => [id, $('#' + id + ' .sm-sub')])), words = new Map([...subs].map(([k, e]) => [k, e.textContent]));
+  const say = () => { if (done || pill.classList.contains('fail')) return; const t = share && share < 1 ? `${Math.floor(share * 100)}%` : share ? 'almost there' : ''; pill.textContent = 'Opening the building…' + (t ? ' ' + t : ''); for (const [id, e] of subs) e.textContent = ids[id] === wanted ? `Starts as soon as the building is open${t ? ' · ' + t : ''}` : words.get(id); };
+  const want = id => { if (done || !ids[id]) return; wanted = ids[id]; document.querySelectorAll('.sm-btn').forEach(b => { b.classList.toggle('selected', b.id === id); b.classList.toggle('waiting', b.id === id); b.setAttribute('aria-selected', b.id === id); }); say(); };
+  document.querySelector('.sm-opts').addEventListener('click', e => { const b = e.target.closest('.sm-btn'); if (b) want(b.id); }); $('#filmBtn').addEventListener('click', () => { if (!done) HT.film.open(); });
+  addEventListener('keydown', e => { if (done || HT.film.isOpen || body.classList.contains('pics')) return; const l = [...document.querySelectorAll('.sm-btn')], i = l.findIndex(b => b.classList.contains('selected')); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = (i + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length; l.forEach((b, k) => b.classList.toggle('selected', k === n)); } else if ((e.key === 'Enter' || e.key === ' ') && !(document.activeElement && document.activeElement.closest('button'))) { e.preventDefault(); want(l[Math.max(0, i)].id); } });
+  return { progress: f => { share = Math.max(share, f); say(); }, ready: () => { done = true; for (const [id, e] of subs) e.textContent = words.get(id); document.querySelectorAll('.sm-btn.waiting').forEach(b => b.classList.remove('waiting')); return wanted; } };
+})();
